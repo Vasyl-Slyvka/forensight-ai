@@ -1,0 +1,15 @@
+services:
+  api:
+    image: forensight-api-cpu:local
+    build:
+      target: ml
+    environment:
+      FORENSIGHT_LOCAL_MODEL_PATH: /models/dima806
+      FORENSIGHT_LOCAL_MODEL_REVISION: ${FORENSIGHT_LOCAL_MODEL_REVISION:-}
+    volumes:
+      - type: bind
+        source: ${FORENSIGHT_LOCAL_MODEL_PATH:-./models/dima806}
+        target: /models/dima806
+        read_only: true
+        bind:
+          create_host_path: false
