@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import shutil
 import time
 from pathlib import Path
 from typing import Any
@@ -15,6 +14,7 @@ from app.core.database import Database, Job
 from app.fusion import fuse
 from app.schemas import Evidence, Report
 from app.services.media import preprocess_video
+from app.services.storage import remove_asset_directory
 
 logger = logging.getLogger("forensight.worker")
 
@@ -71,7 +71,7 @@ class Worker:
             for job_id in ids:
                 path = self.settings.assets_dir / job_id
                 if path.is_dir():
-                    shutil.rmtree(path)
+                    remove_asset_directory(self.settings.assets_dir, path)
             if ids:
                 session.execute(delete(Job).where(Job.id.in_(ids)))
         # Failed/crashed uploads never became jobs. Keep recent directories to avoid
@@ -80,7 +80,7 @@ class Worker:
             known = set(session.scalars(select(Job.id)))
         for path in self.settings.assets_dir.iterdir():
             if path.is_dir() and path.name not in known and path.stat().st_mtime < now - 3600:
-                shutil.rmtree(path)
+                remove_asset_directory(self.settings.assets_dir, path)
 
     async def run(self) -> None:
         while not self.stop.is_set():
@@ -135,6 +135,24 @@ class Worker:
             async def isolated(detector: str) -> list[Evidence]:
                 began = time.perf_counter()
                 try:
+                    external_count = len(set(job.options.detectors) & {"openai", "resemble"})
+                    if (
+                        detector in {"openai", "resemble"}
+                        and external_count > self.settings.max_external_invocations
+                    ):
+                        return [
+                            Evidence(
+                                provider_id=detector,
+                                detector_id=detector,
+                                modality=job.media.modality,
+                                signal_type="provenance" if detector == "openai" else "content",
+                                status="unavailable",
+                                finding="unavailable",
+                                summary="Current server invocation budget blocks this queued selection; no file was transmitted.",
+                                source_asset_hash=job.media.sha256,
+                                evidence_group=f"{detector}:{job.media.sha256}",
+                            )
+                        ]
                     timeout = (
                         self.settings.provider_timeout_seconds
                         if detector in {"openai", "resemble"}

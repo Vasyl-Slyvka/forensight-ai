@@ -116,6 +116,30 @@ def test_queue_cancel_and_recovery(settings, image_bytes):
         assert "not replayed" in interrupted["error"]
 
 
+def test_streamed_multipart_body_limit(settings):
+    settings = settings.model_copy(update={"max_upload_mb": 1})
+    boundary = "forensight-test-boundary"
+    head = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="test.png"\r\n'
+        "Content-Type: image/png\r\n\r\n"
+    ).encode()
+
+    def chunks():
+        yield head
+        for _ in range(4):
+            yield b"a" * 1024 * 1024
+        yield f"\r\n--{boundary}--\r\n".encode()
+
+    with TestClient(create_app(settings, start_worker=False)) as client:
+        result = client.post(
+            "/api/v1/analyses",
+            content=chunks(),
+            headers={"content-type": f"multipart/form-data; boundary={boundary}"},
+        )
+        assert result.status_code == 413, result.text
+        assert list(settings.assets_dir.iterdir()) == []
+
+
 def test_retention_cleans_associated_files(settings, image_bytes):
     with TestClient(create_app(settings, start_worker=False)) as client:
         job_id = client.post("/api/v1/analyses", files={"file": ("file.png", image_bytes)}).json()[
@@ -128,6 +152,34 @@ def test_retention_cleans_associated_files(settings, image_bytes):
         client.app.state.worker.cleanup()
         assert not (settings.assets_dir / job_id).exists()
         assert client.get(f"/api/v1/analyses/{job_id}").status_code == 404
+
+
+def test_queue_budget_rejects_additional_upload(settings, image_bytes):
+    limited = settings.model_copy(update={"max_pending_jobs": 1})
+    with TestClient(create_app(limited, start_worker=False)) as client:
+        assert (
+            client.post("/api/v1/analyses", files={"file": ("file.png", image_bytes)}).status_code
+            == 202
+        )
+        assert (
+            client.post("/api/v1/analyses", files={"file": ("file.png", image_bytes)}).status_code
+            == 429
+        )
+        assert len(list(limited.assets_dir.iterdir())) == 1
+
+
+def test_server_sampling_defaults_and_limit(settings, image_bytes):
+    configured = settings.model_copy(update={"max_frames": 4, "frame_interval_seconds": 10})
+    with TestClient(create_app(configured, start_worker=False)) as client:
+        job = client.post("/api/v1/analyses", files={"file": ("file.png", image_bytes)}).json()
+        assert job["options"]["max_frames"] == 4
+        assert job["options"]["frame_interval_seconds"] == 10
+        result = client.post(
+            "/api/v1/analyses",
+            files={"file": ("file.png", image_bytes)},
+            data={"options": json.dumps({"max_frames": 5})},
+        )
+        assert result.status_code == 422
 
 
 def test_missing_detector_isolated(settings, image_bytes, monkeypatch):

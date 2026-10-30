@@ -55,6 +55,7 @@ def signed_png(tmp_path):
         .sign(key, hashes.SHA256())
     )
     pem = certificate.public_bytes(serialization.Encoding.PEM).decode()
+    (tmp_path / "test-signer.pem").write_text(pem, encoding="utf-8")
     original = tmp_path / "unsigned.png"
     signed = tmp_path / "signed.png"
     Image.new("RGB", (32, 32), "navy").save(original)
@@ -141,3 +142,15 @@ async def test_tampered_signed_pixels_are_invalid(signed_png, settings):
     assert evidence.status == "completed", evidence
     assert evidence.details["validation_state"] == "invalid", evidence
     assert fuse([evidence]).ai_origin_evidence == "Not established"
+
+
+async def test_operator_supplied_trust_policy(signed_png, settings):
+    settings = settings.model_copy(
+        update={"c2pa_trust_anchors_path": str(signed_png.parent / "test-signer.pem")}
+    )
+    evidence = (await analyze_c2pa(signed_png, inspect_media(signed_png, settings), settings))[0]
+    assert evidence.status == "completed", evidence
+    assert evidence.details["trust_policy"] == "operator-supplied anchors"
+    assert evidence.details["validation_state"] == "trusted", evidence.details
+    assert evidence.details["signer_trusted"]
+    assert fuse([evidence]).ai_origin_evidence == "Supported provenance signal detected"

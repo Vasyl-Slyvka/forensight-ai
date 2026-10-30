@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import shutil
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,19 +32,17 @@ from app.schemas import (
     utcnow,
 )
 from app.services.media import MediaError, inspect_media
+from app.services.storage import remove_asset_directory
 from app.services.worker import Worker, WorkerLease
 
 logger = logging.getLogger("forensight")
-
-
-class UploadTooLarge(Exception):
-    pass
 
 
 class RequestGuard:
     def __init__(self, app: ASGIApp, maximum: int):
         self.app = app
         self.maximum = maximum
+        self.active_uploads = 0
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -69,27 +66,27 @@ class RequestGuard:
                 return
         try:
             if int(headers.get(b"content-length", b"0")) > self.maximum:
-                raise UploadTooLarge
+                await JSONResponse({"detail": "Request exceeds upload limit"}, status_code=413)(
+                    scope, receive, send
+                )
+                return
         except ValueError:
             await JSONResponse({"detail": "Invalid Content-Length"}, status_code=400)(
                 scope, receive, send
             )
             return
         received = 0
-        started = False
 
         async def limited_receive() -> Message:
             nonlocal received
             message = await receive()
             received += len(message.get("body", b""))
             if received > self.maximum:
-                raise UploadTooLarge
+                raise HTTPException(413, "Request exceeds upload limit")
             return message
 
         async def guarded_send(message: Message) -> None:
-            nonlocal started
             if message["type"] == "http.response.start":
-                started = True
                 policy = b"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
                 if scope["path"] in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
                     policy = (
@@ -111,13 +108,19 @@ class RequestGuard:
                 )
             await send(message)
 
+        upload = scope["method"] == "POST" and scope["path"] == "/api/v1/analyses"
+        if upload and self.active_uploads >= 2:
+            await JSONResponse(
+                {"detail": "Two uploads are already being validated; retry later"}, status_code=429
+            )(scope, receive, send)
+            return
+        if upload:
+            self.active_uploads += 1
         try:
             await self.app(scope, limited_receive, guarded_send)
-        except UploadTooLarge:
-            if not started:
-                await JSONResponse({"detail": "Request exceeds upload limit"}, status_code=413)(
-                    scope, receive, send
-                )
+        finally:
+            if upload:
+                self.active_uploads -= 1
 
 
 def create_app(settings: Settings | None = None, start_worker: bool = True) -> FastAPI:
@@ -176,7 +179,11 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         from app.adapters.local_ml import local_ml_capability
         from app.adapters.providers import provider_capabilities
 
-        return local_capabilities() + [local_ml_capability(config)] + provider_capabilities(config)
+        return (
+            local_capabilities(config)
+            + [local_ml_capability(config)]
+            + provider_capabilities(config)
+        )
 
     @application.get("/api/v1/health", response_model=Health)
     def health():
@@ -204,6 +211,9 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
                 "retention_hours": config.retention_hours,
                 "frame_interval_seconds": config.frame_interval_seconds,
                 "max_frames": config.max_frames,
+                "external_enabled": config.enable_external,
+                "watermark_enabled": config.enable_resemble_watermark,
+                "max_external_invocations": config.max_external_invocations,
             },
             "disclaimer": DISCLAIMER,
         }
@@ -214,6 +224,12 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     ):
         try:
             selected = AnalysisOptions.model_validate_json(options)
+            if "frame_interval_seconds" not in selected.model_fields_set:
+                selected.frame_interval_seconds = config.frame_interval_seconds
+            if "max_frames" not in selected.model_fields_set:
+                selected.max_frames = config.max_frames
+            if selected.max_frames > config.max_frames:
+                raise HTTPException(422, "Requested frame count exceeds the server sampling limit")
         except ValidationError as exc:
             await file.close()
             raise HTTPException(
@@ -255,27 +271,29 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             timestamp = utcnow()
             filename = Path((file.filename or "upload").replace("\\", "/")).name
             filename = "".join(c for c in filename if c.isprintable())[:240] or "upload"
-            with database().session() as session:
-                session.add(
-                    Job(
-                        id=job_id,
-                        filename=filename,
-                        created_at=timestamp,
-                        updated_at=timestamp,
-                        status="queued",
-                        progress=0,
-                        stage="Queued",
-                        mode=selected.mode,
-                        media=media.model_dump(mode="json"),
-                        options=selected.model_dump(mode="json"),
-                        expires_at=time.time() + config.retention_hours * 3600,
-                    )
-                )
+            queued = database().enqueue(
+                Job(
+                    id=job_id,
+                    filename=filename,
+                    created_at=timestamp,
+                    updated_at=timestamp,
+                    status="queued",
+                    progress=0,
+                    stage="Queued",
+                    mode=selected.mode,
+                    media=media.model_dump(mode="json"),
+                    options=selected.model_dump(mode="json"),
+                    expires_at=time.time() + config.retention_hours * 3600,
+                ),
+                config.max_pending_jobs,
+            )
+            if not queued:
+                raise HTTPException(429, "Analysis queue is full")
         except MediaError as exc:
-            shutil.rmtree(directory)
+            remove_asset_directory(config.assets_dir, directory)
             raise HTTPException(415, str(exc)) from exc
         except BaseException:
-            shutil.rmtree(directory)
+            remove_asset_directory(config.assets_dir, directory)
             raise
         finally:
             await file.close()
@@ -355,8 +373,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
                 )
             if row:
                 directory = config.assets_dir / job.id
-                if directory.exists():
-                    shutil.rmtree(directory)
+                remove_asset_directory(config.assets_dir, directory)
                 session.delete(row)
 
     return application

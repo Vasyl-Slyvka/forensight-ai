@@ -2,7 +2,18 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import JSON, Float, Integer, String, create_engine, event, select, update
+from sqlalchemy import (
+    JSON,
+    Float,
+    Integer,
+    String,
+    create_engine,
+    event,
+    func,
+    insert,
+    select,
+    update,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from app.core.config import Settings
@@ -92,6 +103,28 @@ class Database:
             )
             connection.commit()
             return job_id
+
+    def enqueue(self, job: Job, maximum: int) -> bool:
+        with self.engine.connect() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            count = (
+                connection.scalar(
+                    select(func.count())
+                    .select_from(Job)
+                    .where(Job.status.in_(["queued", "running"]))
+                )
+                or 0
+            )
+            if count >= maximum:
+                connection.rollback()
+                return False
+            connection.execute(
+                insert(Job).values(
+                    {column.name: getattr(job, column.name) for column in Job.__table__.columns}
+                )
+            )
+            connection.commit()
+            return True
 
     def get(self, job_id: str) -> Analysis | None:
         with self.session() as session:

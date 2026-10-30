@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     subprocess_timeout_seconds: float = Field(30, ge=1, le=120)
     local_model_path: str = ""
     local_model_revision: str = ""
+    c2pa_trust_anchors_path: str = ""
     ffmpeg_path: str = ""
     ffprobe_path: str = ""
     max_pending_jobs: int = Field(20, ge=1, le=100)

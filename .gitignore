@@ -44,6 +44,7 @@ evaluation-output/
 examples/generated/
 
 # Local editor/system state
+promt.md
 .idea/
 .vscode/
 .DS_Store

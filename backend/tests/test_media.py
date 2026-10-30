@@ -100,11 +100,11 @@ def test_real_video_metadata_sampling_and_audio(tmp_path, settings):
             "-f",
             "lavfi",
             "-i",
-            "color=c=navy:s=96x64:r=5:d=1",
+            "color=c=navy:s=96x64:r=5:d=2",
             "-f",
             "lavfi",
             "-i",
-            "sine=frequency=440:duration=1",
+            "sine=frequency=440:duration=2",
             "-c:v",
             "mpeg4",
             "-c:a",
@@ -121,6 +121,9 @@ def test_real_video_metadata_sampling_and_audio(tmp_path, settings):
     history = preprocess_video(
         path, media, AnalysisOptions(max_frames=2, frame_interval_seconds=1), settings
     )
+    frames = [item for item in history if item["operation"] == "representative_frame"]
+    assert [item["timestamp_seconds"] for item in frames] == pytest.approx([0, 1], abs=0.2)
+    assert all(item["timestamp_basis"] == "decoded frame presentation timestamp" for item in frames)
     assert any(
         item["operation"] == "representative_frame" and item.get("derived_asset_hash")
         for item in history
@@ -140,3 +143,22 @@ def test_subprocess_timeout(settings):
     limited = settings.model_copy(update={"subprocess_timeout_seconds": 0.05})
     with pytest.raises(MediaError, match="time limit"):
         run_tool([sys.executable, "-c", "import time;time.sleep(2)"], limited)
+
+
+def test_cleanup_refuses_storage_root_and_traversal(tmp_path):
+    from app.services.storage import remove_asset_directory
+
+    root = tmp_path / "assets"
+    root.mkdir()
+    other = tmp_path / "unrelated"
+    other.mkdir()
+    marker = other / "keep.txt"
+    marker.write_text("keep")
+    for target in (root, other, root / ".." / "unrelated"):
+        with pytest.raises(ValueError, match="outside"):
+            remove_asset_directory(root, target)
+    assert marker.read_text() == "keep"
+    asset = root / "one-asset"
+    asset.mkdir()
+    remove_asset_directory(root, asset)
+    assert not asset.exists()

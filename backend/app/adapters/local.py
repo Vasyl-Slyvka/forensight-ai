@@ -11,7 +11,7 @@ from app.schemas import AnalysisOptions, Evidence, MediaAsset, ProviderCapabilit
 from app.services.media import run_tool
 
 
-def local_capabilities() -> list[ProviderCapability]:
+def local_capabilities(settings: Settings | None = None) -> list[ProviderCapability]:
     has_c2pa = importlib.util.find_spec("c2pa") is not None
     return [
         ProviderCapability(
@@ -36,7 +36,9 @@ def local_capabilities() -> list[ProviderCapability]:
             description="Offline native C2PA SDK manifest and signature inspection of the original file.",
             limitations=[
                 "No remote manifests or revocation network requests.",
-                "No trust anchors are bundled; signer trust can remain unestablished.",
+                "Operator-supplied trust anchors configured."
+                if settings and settings.c2pa_trust_anchors_path
+                else "No trust anchors are bundled; signer trust can remain unestablished.",
                 "Missing credentials do not establish human origin.",
             ],
         ),
@@ -89,9 +91,14 @@ async def analyze_diagnostics(
 
 def normalize_c2pa(raw: dict[str, Any], media: MediaAsset) -> Evidence:
     state = str(raw.get("state", "error"))
+    try:
+        sdk_version = importlib.metadata.version("c2pa-python")
+    except importlib.metadata.PackageNotFoundError:
+        sdk_version = "unavailable"
     common: dict[str, Any] = {
         "provider_id": "c2pa",
         "detector_id": "c2pa-sdk",
+        "detector_version": sdk_version,
         "modality": media.modality,
         "signal_type": "provenance",
         "source_asset_hash": media.sha256,
@@ -149,10 +156,13 @@ def normalize_c2pa(raw: dict[str, Any], media: MediaAsset) -> Evidence:
             "ai_generation_declared": bool(ai_actions),
             "cryptographically_valid": validation in {"valid", "trusted"},
             "signer_trusted": validation == "trusted",
+            "trust_policy": "operator-supplied anchors"
+            if raw.get("trust_anchors_configured")
+            else "no configured trust anchors",
             "store": store,
             "limitations": [
                 "Claims describe signed assertions, not factual truth.",
-                "Trust anchors are not bundled. Remote manifests and OCSP are disabled.",
+                "Trust depends on operator-supplied anchors. Remote manifests and OCSP are disabled.",
             ],
         },
     )
@@ -165,7 +175,14 @@ async def analyze_c2pa(
         return [normalize_c2pa({"state": "unavailable"}, media)]
     result = await asyncio.to_thread(
         run_tool,
-        [sys.executable, "-m", "app.adapters.c2pa_worker", str(path), media.mime_type],
+        [
+            sys.executable,
+            "-m",
+            "app.adapters.c2pa_worker",
+            str(path),
+            media.mime_type,
+            settings.c2pa_trust_anchors_path,
+        ],
         settings,
     )
     if result.returncode != 0:

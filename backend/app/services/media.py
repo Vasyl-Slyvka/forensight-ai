@@ -239,8 +239,19 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
         )
     metadata = _probe_av(path, settings)
     streams = metadata["streams"]
+    if len(streams) > 16:
+        raise MediaError("Media stream count exceeds the processing limit")
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if audio:
+        sample_rate = _finite_number(audio.get("sample_rate"))
+        channel_count = _finite_number(audio.get("channels"))
+        if sample_rate > 384000 or channel_count > 32:
+            raise MediaError("Audio sample rate or channel count exceeds processing limits")
+    if head.startswith(b"\x1aE\xdf\xa3") and b"webm" not in head:
+        raise MediaError("Only WebM is supported among EBML video containers")
+    if head.startswith(b"OggS") and audio and audio.get("codec_name") != "opus":
+        raise MediaError("Only Opus is supported in Ogg audio containers")
     duration = max(
         [_finite_number(metadata["format"].get("duration"))]
         + [_finite_number(s.get("duration")) for s in streams]
@@ -351,7 +362,7 @@ def preprocess_video(
                 binary,
                 "-hide_banner",
                 "-loglevel",
-                "error",
+                "info",
                 "-nostdin",
                 "-y",
                 "-threads",
@@ -360,6 +371,7 @@ def preprocess_video(
                 "file,pipe",
                 "-max_alloc",
                 "67108864",
+                "-copyts",
                 "-ss",
                 str(timestamp),
                 "-i",
@@ -369,7 +381,7 @@ def preprocess_video(
                 "-frames:v",
                 "1",
                 "-vf",
-                "scale=1024:1024:force_original_aspect_ratio=decrease",
+                "scale=1024:1024:force_original_aspect_ratio=decrease,showinfo",
                 "-threads",
                 "1",
                 str(output),
@@ -377,10 +389,16 @@ def preprocess_video(
             settings,
         )
         if result.returncode == 0 and output.exists():
+            pts = re.search(r"n:\s*0\s+pts:.*?pts_time:([-\d.eE+]+)", result.stderr)
+            actual_timestamp = _finite_number(pts[1], timestamp) if pts else timestamp
             history.append(
                 {
                     "operation": "representative_frame",
-                    "timestamp_seconds": timestamp,
+                    "timestamp_seconds": actual_timestamp,
+                    "requested_timestamp_seconds": timestamp,
+                    "timestamp_basis": "decoded frame presentation timestamp"
+                    if pts
+                    else "requested seek position; decoded PTS unavailable",
                     "source_asset_hash": media.sha256,
                     "derived_asset_hash": hash_file(output),
                     "resolution_limit": 1024,

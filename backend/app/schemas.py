@@ -166,5 +166,5 @@ class Health(BaseModel):
 class Capabilities(BaseModel):
     providers: list[ProviderCapability]
     limits: dict[str, float | int]
-    settings: dict[str, float | int]
+    settings: dict[str, bool | float | int]
     disclaimer: str
