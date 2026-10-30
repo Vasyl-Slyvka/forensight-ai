@@ -24,7 +24,8 @@ environment records, not a promise that every package/version supports every OS.
 | Image HTTP smoke: upload → completion → evidence/JSON/HTML → deletion | Passed |
 | Generated WAV and MP4 HTTP jobs | Both completed; C2PA and diagnostics completed; video frame/audio derivatives recorded and deleted |
 | Docker Compose configuration validation | Passed |
-| Local Docker build | Attempted, unavailable: Docker Desktop Linux engine pipe was absent |
+| Local Docker build | Attempted; installed Docker Desktop briefly reported engine 29.8.1, then the build connection ended with EOF and the Linux engine pipe disappeared; retry failed |
+| GitHub Actions dispatch | Blocked by GitHub HTTP 422: `Actions has been disabled for this user`; no remote CI run executed |
 
 The Python test client emits a Starlette HTTPX deprecation warning. The Node test
 runner emits a FORCE_COLOR/NO_COLOR warning. Neither is a failed validation or a
@@ -104,12 +105,28 @@ remains unavailable/manual. No labeled performance or calibration study was run.
 Cross-modal/lip-sync/temporal models, public authentication, currency quotas,
 secure erasure and independently certified forensic conclusions are not implemented.
 
-Local container execution remains blocked by the stopped engine. GitHub CI includes
-Linux native/browser checks and container build/startup/upload/report/deletion smoke;
-remote execution results and publication are recorded below after verification.
+Local container execution remains unverified. Starting the already installed Docker
+Desktop made the Linux engine briefly reachable, but it stopped responding during
+the build. A subsequent build failed because its named pipe was absent. Compose
+configuration validation passed; image builds, container startup and container smoke
+did not complete. No operating-system, WSL or Docker installation changes were made.
+
+GitHub CI includes Linux native/browser checks and container
+build/startup/upload/report/deletion smoke. The repository permits Actions and the
+workflow is active, but an explicit dispatch returned HTTP 422:
+`Actions has been disabled for this user`. No remote run was created, so Linux CI
+and container checks must not be described as passing. Restoring account-level
+Actions access requires the repository owner or GitHub; the cause was not established.
+After access is restored, run:
+
+```sh
+gh workflow run ci.yml --repo Vasyl-Slyvka/forensight-ai --ref main
+gh run list --repo Vasyl-Slyvka/forensight-ai --workflow ci.yml
+```
 
 Publication verified: [Vasyl-Slyvka/forensight-ai](https://github.com/Vasyl-Slyvka/forensight-ai)
 is public, its default branch is `main`, and the initial published commit matched
 local commit `0e7f5b33357f62212316fc77fd9f90fd4c10ef0d`. A new repository was created;
-no existing repository was overwritten. Actions is enabled and the CI workflow is
-active. Remote job results will be added after an executed run is verified.
+no existing repository was overwritten. Subsequent CI/validation documentation
+commits are also published on `main`. Publication succeeds independently of the
+account-level Actions restriction above. No successful remote CI result is claimed.
