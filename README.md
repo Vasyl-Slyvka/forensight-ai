@@ -144,15 +144,35 @@ Requires Docker Engine and Compose 2.24+:
 docker compose up --build
 ```
 
-The web UI and API bind localhost:5173 and localhost:8000. A named volume persists data. `docker compose down` retains it; adding `-v` deletes it permanently. Use one API process/container. Consult [validation](docs/VALIDATION.md): supplied container configuration does not establish that a build ran on a host without an engine.
+The web UI and API bind localhost:5173 and localhost:8000. A named volume persists data. `docker compose down` retains it; adding `-v` deletes it permanently. Use one API process/container. Base images are pinned by digest; Dependabot proposes updates for review. The default images do not bundle ML weights or optional ML dependencies. Local host model paths in `.env` do not automatically mount into a container.
+
+Image builds, healthy startup, image/audio/video analysis and the desktop/mobile
+browser workflow were executed on Docker Desktop's Linux engine. See
+[validation](docs/VALIDATION.md) for scope and exact environment records.
+
+For optional CPU classification, first provision the reviewed weights using the
+model instructions above. `FORENSIGHT_LOCAL_MODEL_PATH` in `.env` must identify the
+existing host directory; its model manifest and pinned revision are still checked.
+The following overlay installs CPU ML dependencies and mounts that directory
+read-only. It never downloads weights during a build or inference:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.ml.yml up --build -d --wait
+```
+
+Use both `-f` arguments for subsequent ML-stack operations. To stop it while
+retaining data, use
+`docker compose -f docker-compose.yml -f docker-compose.ml.yml down`.
+The first ML build downloads additional CPU dependencies. The default build skips
+the ML stage and remains independent of weights or the PyTorch index.
 
 ## Verification and research
 
 From the root in the virtual environment:
 
 ```sh
-python -m ruff check backend scripts
-python -m ruff format --check backend scripts
+python -m ruff check --config backend/pyproject.toml backend scripts
+python -m ruff format --check --config backend/pyproject.toml backend scripts
 python -m mypy --config-file backend/pyproject.toml backend/app
 python -m pytest backend/tests -q
 python scripts/smoke.py
@@ -177,18 +197,18 @@ in browser testing against a backend configured with the same weights. Default C
 does not download model weights. Settings persist browser preferences; server
 retention, credentials, budgets and resource ceilings are configured in `.env`.
 
-## Publishing the prepared repository
+## Repository and maintenance
 
-No GitHub publication is implied by the local commits. If authentication is missing,
-review the audit and run these commands from the project root after signing in:
+Published source: [Vasyl-Slyvka/forensight-ai](https://github.com/Vasyl-Slyvka/forensight-ai).
+The default branch is `main`. Monthly Dependabot proposals cover Python, pnpm,
+Actions and Docker base images; merging updates requires review and validation.
+Repository dependency alerts/security-fix proposals, secret scanning and push
+protection are enabled. Workflow actions use verified immutable commit IDs.
 
-```sh
-gh auth login -h github.com
-gh repo create forensight-ai --public --source . --remote origin --push --description "Open-source multimodal AI content verification combining C2PA, provenance signals, deepfake detection and evidence-aware fusion."
-```
-
-The command creates a new repository; it must not be used to overwrite an unrelated
-existing one. See [validation](docs/VALIDATION.md) for actual publication status.
+GitHub currently rejects CI dispatch with `Actions has been disabled for this user`.
+Local validation does not imply remote CI success. The owner can use the prepared
+[support request and recovery steps](docs/GITHUB_ACTIONS_SUPPORT.md); no request
+has been sent automatically. See [validation](docs/VALIDATION.md) for executed checks.
 
 ## Limitations, contribution and license
 
@@ -196,4 +216,4 @@ This is an educational/research workbench, not a certified forensic instrument. 
 
 Priorities are independent labeled evaluation/calibration, additional licensed detectors, real temporal/cross-modal models, stronger native-code sandboxing and authenticated deployment. See [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md), [security/privacy](docs/SECURITY_PRIVACY.md), [contribution guidance](CONTRIBUTING.md) and [security reporting](SECURITY.md).
 
-Original project source is MIT-licensed; see [LICENSE](LICENSE). Dependencies, FFmpeg builds, models and datasets retain their own licenses. Read [third-party notices](docs/THIRD_PARTY_NOTICES.md). Suggested GitHub name: `forensight-ai`; description: “Open-source multimodal AI content verification combining C2PA, provenance signals, deepfake detection and evidence-aware fusion.” The final audit records publication status; a local checkout is not evidence of publication.
+Original project source is MIT-licensed; see [LICENSE](LICENSE). Dependencies, FFmpeg builds, models and datasets retain their own licenses. Read [third-party notices](docs/THIRD_PARTY_NOTICES.md).

@@ -17,7 +17,7 @@ PROVIDER_CAPABILITIES.md and VALIDATION.md define exact verified scope.
 5. Genuine temporal/cross-modal methods after licensing and evaluation; preserve segment/frame scope and never infer lip-sync from metadata.
 6. Native-code OS sandboxing, authenticated per-user isolation, reviewed production origin/CSRF controls, monetary budgets and secret management.
 7. Broader accessibility/browser regressions, human evidence annotations, signed exports and tested trust-store update policy.
-8. Container validation on an available engine, immutable image/dependency updates and an SBOM.
+8. Extend executed container validation and Python CycloneDX inventory to OS/native/npm inventories, image vulnerability scanning and reproducible multi-platform builds.
 
 ## Not implemented by implication
 

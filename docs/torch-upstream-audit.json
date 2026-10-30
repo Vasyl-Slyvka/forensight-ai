@@ -1,0 +1,10 @@
+{
+  "dependencies": [
+    {
+      "name": "torch",
+      "version": "2.15.0",
+      "vulns": []
+    }
+  ],
+  "fixes": []
+}

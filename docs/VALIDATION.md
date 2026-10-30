@@ -1,9 +1,11 @@
 # Executed validation and independent audit
 
-Date: **2026-10-30**. This records executed checks, not estimated detector accuracy.
+Dates: **2026-10-30–31** (Europe/Kyiv). This records executed checks, not estimated detector accuracy.
 Implementation host: Windows, Python 3.13.15, Node 24.22.1 and pnpm 11.25.0.
 Exact tested package snapshots are in validation-environment.txt (clean base install)
-and validation-ml-environment.txt (optional CPU inference environment). They are
+and validation-ml-environment.txt (optional CPU inference environment).
+validation-docker-environment.txt records the default Linux runtime, and
+validation-docker-ml-environment.txt records its optional CPU variant. They are
 environment records, not a promise that every package/version supports every OS.
 
 ## Local execution results
@@ -14,6 +16,8 @@ environment records, not a promise that every package/version supports every OS.
 | `python -m pip check` | No broken requirements in tested base/ML environments |
 | `python -m pytest backend/tests -q`, real model opted in | **84 passed**; includes actual CPU inference |
 | Same suite in clean local-only environment | **83 passed, 1 skipped**; skipped test requires deliberately provisioned model |
+| Linux application container backend suite | **83 passed, 1 skipped** as nonroot; optional ML is not installed |
+| Linux Ruff / format / Mypy | Passed with explicit project configuration; Mypy checked 20 source files |
 | Ruff check and format check, backend/scripts | Passed |
 | `mypy --config-file backend/pyproject.toml backend/app` | Passed, 20 source files |
 | Frontend typecheck, ESLint, formatting, production build | Passed |
@@ -24,7 +28,16 @@ environment records, not a promise that every package/version supports every OS.
 | Image HTTP smoke: upload → completion → evidence/JSON/HTML → deletion | Passed |
 | Generated WAV and MP4 HTTP jobs | Both completed; C2PA and diagnostics completed; video frame/audio derivatives recorded and deleted |
 | Docker Compose configuration validation | Passed |
-| Local Docker build | Attempted; installed Docker Desktop briefly reported engine 29.8.1, then the build connection ended with EOF and the Linux engine pipe disappeared; retry failed |
+| Local Docker image builds | Passed on Docker Desktop Linux engine 29.8.1, with digest-pinned Python, Node and nginx bases |
+| Container startup / health | API and web healthy; runtime API executes as nonroot UID 10001 |
+| Container HTTP smoke | Image via nginx and native WAV/MP4 jobs passed, including reports and deletion |
+| Container browser workflow | **2 passed**, desktop/mobile against production nginx and FastAPI |
+| Optional Docker CPU inference | Passed with `--network none`, read-only root filesystem and read-only checksum-verified weights |
+| Optional Docker ML backend suite | **84 passed**, including genuine inference, followed by passing Ruff/format/Mypy checks |
+| Optional Docker ML browser workflow | **2 passed**, with diagnostics/C2PA/classifier all required to complete |
+| Real backend-container restart | Completed report and original hash persisted in the named volume; nginx access and deletion passed afterwards |
+| Runtime Python dependency audit | No known vulnerabilities after upgrading Pillow to 13.0.0; exact 33 third-party packages audited |
+| Workflow syntax | actionlint 1.7.12 passed; all third-party Actions use verified 40-character commit IDs |
 | GitHub Actions dispatch | Blocked by GitHub HTTP 422: `Actions has been disabled for this user`; no remote CI run executed |
 
 The Python test client emits a Starlette HTTPX deprecation warning. The Node test
@@ -61,8 +74,8 @@ Install the backend and frontend as README describes. From the project root:
 
 ```sh
 python -m pytest backend/tests -q
-python -m ruff check backend scripts
-python -m ruff format --check backend scripts
+python -m ruff check --config backend/pyproject.toml backend scripts
+python -m ruff format --check --config backend/pyproject.toml backend scripts
 python -m mypy --config-file backend/pyproject.toml backend/app
 python scripts/create_samples.py --video
 python scripts/smoke.py
@@ -76,6 +89,32 @@ From frontend, run `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm bui
 `pnpm exec playwright install chromium`, and `pnpm test:e2e`. Set
 `FORENSIGHT_E2E_MODEL=1` for the model path configured in the backend. Test-generated
 media and browser artifacts are ignored. Owned test servers are stopped afterwards.
+
+For the production container workflow (the preview is intentionally kept on
+localhost), run:
+
+```sh
+docker compose build
+docker compose up -d --wait --wait-timeout 120
+python scripts/smoke.py --base-url http://127.0.0.1:5173
+docker compose exec -T api id
+```
+
+From `frontend`, `pnpm test:e2e` reuses these healthy localhost servers when `CI`
+is unset. Keep `FORENSIGHT_E2E_MODEL` unset because optional ML is not bundled in
+the default containers. `docker compose down` stops the stack and retains its data.
+
+For backend native tests inside an ephemeral Linux application container, this
+POSIX-shell example mounts only the public scripts needed by evaluation tests:
+
+```sh
+docker compose run --rm --no-deps --user root \
+  --volume "$PWD/scripts:/opt/forensight/scripts:ro" \
+  api sh -c "python -m pip install './backend[dev,c2pa]' && runuser -u forensight -- python -m pytest backend/tests -q -p no:cacheprovider"
+```
+
+Installing dev tooling uses root in that disposable container; the tests execute
+as the production `forensight` user. It does not install optional model weights.
 
 ## Independent engineering review
 
@@ -96,6 +135,10 @@ Critical review fixes included streamed request limits, atomic queue capacity,
 conditional cancellation, deletion-boundary checks, actual video timestamps,
 album-art classification, source-file integrity rechecking, original/derived
 distinction, target-aware fusion and independently awaited watermark results.
+The Linux extension also fixed test isolation from operator model-revision
+environment variables and made the Windows/POSIX worker-lock branch recognizable
+to type checking on both platforms. Ruff explicitly declares `app` as first-party
+and uses the same project configuration for backend and scripts.
 
 ## Remaining limitations and external verification
 
@@ -105,11 +148,43 @@ remains unavailable/manual. No labeled performance or calibration study was run.
 Cross-modal/lip-sync/temporal models, public authentication, currency quotas,
 secure erasure and independently certified forensic conclusions are not implemented.
 
-Local container execution remains unverified. Starting the already installed Docker
-Desktop made the Linux engine briefly reachable, but it stopped responding during
-the build. A subsequent build failed because its named pipe was absent. Compose
-configuration validation passed; image builds, container startup and container smoke
-did not complete. No operating-system, WSL or Docker installation changes were made.
+The initial Docker build was interrupted when Docker Desktop quit. Its local log
+records an orderly menu-quit request; no engine crash was established. Restarting
+the installed Desktop allowed complete Linux image builds, healthy startup, real
+image/audio/video HTTP jobs, and browser tests against production nginx. No WSL
+reset, reinstall, operating-system changes or external container publication was
+needed. The optional ML weights/runtime are not included in the production image.
+
+The extended audit initially reported 39 advisory records for Pillow 12.3.0, with
+13.0.0 identified as the fixed version. The backend now requires Pillow >=13,<14
+and restricts image decoding to its supported PNG/JPEG/WebP parsers. Native media,
+actual ML and browser regressions were rerun after the update. See the upstream
+[Pillow security release notes](https://github.com/python-pillow/Pillow/blob/main/docs/releasenotes/13.0.0.rst).
+
+The exact container third-party Python package inventory was audited with
+`pip-audit --no-deps --disable-pip`, without an ignore list. No known vulnerabilities
+remained at execution time. [runtime-python-sbom.cdx.json](runtime-python-sbom.cdx.json)
+is its generated CycloneDX inventory. It excludes the unpublished first-party
+ForenSight package and does not inventory Debian packages, native binaries, npm
+packages, optional ML dependencies or model weights. This is not a comprehensive
+container/OS or application security certification. The pinned package list was
+captured before installing audit tooling; no provider credentials were involved.
+
+The optional ML audit additionally found 14 advisory records across the old
+Transformers 4.57.6 and setuptools 78.1.0 dependencies. The optional extra now
+requires Transformers >=5.10,<6, a compatible Hub 1.x, and setuptools >=84.1.
+The tested versions are Transformers 5.22.1, Hub 1.33.0, setuptools 84.2.1 and
+PyTorch 2.15.0+cpu. Real inference was rerun after the upgrade, including a
+network-disabled Linux container with a read-only filesystem and model mount.
+
+`pip-audit` 2.10.1 reported no advisories in the 56 catalogued optional Linux ML
+packages, with no ignored advisories. Its exact output is
+[ml-dependency-audit.json](ml-dependency-audit.json). It **could not catalogue the
+PyTorch 2.15.0+cpu wheel**. A separate lookup for upstream torch 2.15.0 reported no
+advisories ([lookup output](torch-upstream-audit.json)); that does not audit or
+certify the CPU wheel's native binaries. The tested Windows ML environment had
+66 catalogued packages with no advisories and the same CPU-wheel coverage gap.
+The Python inventories do not establish native/OS/model security.
 
 GitHub CI includes Linux native/browser checks and container
 build/startup/upload/report/deletion smoke. The repository permits Actions and the
@@ -117,7 +192,8 @@ workflow is active, but an explicit dispatch returned HTTP 422:
 `Actions has been disabled for this user`. No remote run was created, so Linux CI
 and container checks must not be described as passing. Restoring account-level
 Actions access requires the repository owner or GitHub; the cause was not established.
-After access is restored, run:
+The owner has a prepared [support request](GITHUB_ACTIONS_SUPPORT.md); none was sent
+automatically. After access is restored, run:
 
 ```sh
 gh workflow run ci.yml --repo Vasyl-Slyvka/forensight-ai --ref main
