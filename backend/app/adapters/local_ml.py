@@ -14,7 +14,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.schemas import AnalysisOptions, Evidence, MediaAsset, ProviderCapability
-from app.services.media import hash_file, run_tool
+from app.services.media import IMAGE_MIMES, hash_file, run_tool
 
 MODEL_ID = "dima806/deepfake_vs_real_image_detection"
 MODEL_FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
@@ -111,7 +111,7 @@ def _infer(path: Path, settings: Settings) -> tuple[float, str, str]:
         if hash_file(root / name) != metadata["sha256"][name]:
             raise ValueError("Local model checksum mismatch")
     torch, processor, model = _load(str(Path(settings.local_model_path).resolve()))
-    with Image.open(path) as image:
+    with Image.open(path, formats=list(IMAGE_MIMES)) as image:
         inputs = processor(images=image.convert("RGB"), return_tensors="pt")
     with torch.inference_mode():
         scores = model(**inputs).logits.softmax(dim=-1)[0]

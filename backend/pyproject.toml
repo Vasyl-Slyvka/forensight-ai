@@ -11,13 +11,13 @@ license = "MIT"
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "sqlalchemy>=2.0,<3",
   "pydantic-settings>=2.7,<3", "python-multipart>=0.0.20,<1",
-  "httpx>=0.28,<1", "pillow>=11,<13", "numpy>=2,<3",
+  "httpx>=0.28,<1", "pillow>=13,<14", "numpy>=2,<3",
   "imageio-ffmpeg>=0.6,<1",
 ]
 
 [project.optional-dependencies]
 c2pa = ["c2pa-python>=0.38,<0.39"]
-ml = ["torch>=2.6", "transformers>=4.48,<5", "safetensors>=0.5", "huggingface-hub>=0.30,<1"]
+ml = ["torch>=2.6", "transformers>=5.10,<6", "safetensors>=0.5", "huggingface-hub>=1,<2", "setuptools>=84.1"]
 dev = ["pytest>=8", "pytest-asyncio>=0.25", "ruff>=0.11", "mypy>=1.15"]
 
 [tool.setuptools.packages.find]
@@ -35,6 +35,9 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
 
 [tool.mypy]
 python_version = "3.11"

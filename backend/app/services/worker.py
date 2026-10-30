@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,7 @@ class WorkerLease:
         self.stream.flush()
         self.stream.seek(0)
         try:
-            if __import__("os").name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)

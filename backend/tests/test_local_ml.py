@@ -36,7 +36,10 @@ def provision_fixture(tmp_path):
 def test_model_revision_is_explicit(tmp_path):
     provision_fixture(tmp_path)
     assert (
-        _manifest(Settings(local_model_path=str(tmp_path), local_model_revision="b" * 40)) is None
+        _manifest(
+            Settings(local_model_path=str(tmp_path), local_model_revision="b" * 40, _env_file=None)
+        )
+        is None
     )
 
 
@@ -51,14 +54,20 @@ def test_changed_weights_fail_before_loading(tmp_path, monkeypatch):
 
     monkeypatch.setattr(module, "_load", forbidden)
     with pytest.raises(ValueError, match="checksum mismatch"):
-        _infer(tmp_path / "unused.png", Settings(local_model_path=str(tmp_path), _env_file=None))
+        _infer(
+            tmp_path / "unused.png",
+            Settings(local_model_path=str(tmp_path), local_model_revision="", _env_file=None),
+        )
 
 
 def test_unrecognized_model_manifest_is_unavailable(tmp_path):
     metadata = provision_fixture(tmp_path)
     metadata["model_id"] = "not-the-reviewed-model"
     (tmp_path / MANIFEST).write_text(json.dumps(metadata))
-    assert _manifest(Settings(local_model_path=str(tmp_path), _env_file=None)) is None
+    assert (
+        _manifest(Settings(local_model_path=str(tmp_path), local_model_revision="", _env_file=None))
+        is None
+    )
 
 
 @pytest.mark.skipif(

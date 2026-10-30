@@ -23,7 +23,9 @@ to one MiB and operator managed. Model provisioning checks the official license,
 immutable revision and weight hash. Inference rechecks local file hashes, permits
 only local safetensors and disables Hub access/telemetry and remote code.
 
-Native decoders remain a trust boundary. Keep actual FFmpeg builds, Pillow, C2PA,
+Native decoders remain a trust boundary. Image decoding uses only PNG/JPEG/WebP
+parsers and requires Pillow 13 or later for the reviewed upstream fixes. Keep
+actual FFmpeg builds, Pillow, C2PA,
 PyTorch, Python and dependencies current. These process bounds are not a hardened
 OS security sandbox or certified forensic environment.
 

@@ -231,7 +231,7 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(path) as image:
+            with Image.open(path, formats=list(IMAGE_MIMES)) as image:
                 if image.format not in IMAGE_MIMES:
                     raise MediaError("Only PNG, JPEG and WebP images are supported")
                 if image.width * image.height > settings.max_pixels:
@@ -252,9 +252,9 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
                 }
                 mime = IMAGE_MIMES[image.format]
             # getexif() can load PNG data; verify needs a newly opened stream.
-            with Image.open(path) as verification:
+            with Image.open(path, formats=list(IMAGE_MIMES)) as verification:
                 verification.verify()
-            with Image.open(path) as decoded:
+            with Image.open(path, formats=list(IMAGE_MIMES)) as decoded:
                 decoded.load()
         return MediaAsset(
             modality="image",
