@@ -9,8 +9,9 @@ queue or silently retry an uncertain billable submission.
 
 From the repository root, create a virtual environment and install
 `python -m pip install -e "./backend[dev,c2pa]"`.
-Run `python -m pytest backend/tests`, `python -m ruff check backend scripts`,
-`python -m ruff format --check backend scripts`, and
+Run `python -m pytest backend/tests`,
+`python -m ruff check --config backend/pyproject.toml backend scripts`,
+`python -m ruff format --check --config backend/pyproject.toml backend scripts`, and
 `python -m mypy --config-file backend/pyproject.toml backend/app`.
 For frontend commands, use the package manager/version declared in its package.json:
 install with the frozen lockfile, then run typecheck, lint and build.
