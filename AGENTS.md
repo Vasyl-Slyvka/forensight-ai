@@ -14,6 +14,9 @@ Run `python -m pytest backend/tests`, `python -m ruff check backend scripts`,
 `python -m mypy --config-file backend/pyproject.toml backend/app`.
 For frontend commands, use the package manager/version declared in its package.json:
 install with the frozen lockfile, then run typecheck, lint and build.
+Run format:check for frontend source and test:e2e for workflow changes; Playwright
+can start both servers and defaults to local, unpaid checks. Optional model runtime
+tests require explicitly provisioned weights and the documented opt-in variables.
 Run the local API smoke test after backend changes affecting ingestion or reports.
 
 ## Evidence and security boundaries
