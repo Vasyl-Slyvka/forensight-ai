@@ -1,0 +1,52 @@
+# Secrets and sensitive runtime state
+.env
+.env.*
+!.env.example
+data/
+uploads/
+models/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.log
+*.pem
+*.key
+
+# Python and local environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+
+# Frontend tools and generated output
+node_modules/
+.pnpm-store/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.browser-qa/
+
+# Weights, datasets, generated evaluation output
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+evaluation-output/
+examples/generated/
+
+# Local editor/system state
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.codex/
+.agents/
