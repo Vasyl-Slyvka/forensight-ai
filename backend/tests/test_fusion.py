@@ -130,3 +130,54 @@ def test_c2pa_presence_and_provider_attribution_are_different_claims():
         ]
     )
     assert "Conflicting evidence" not in result.overall_assessment
+
+
+def test_orthogonal_classifier_targets_are_not_conflicts():
+    result = fuse(
+        [
+            item(
+                signal_type="content",
+                detector_id="origin",
+                evidence_group="origin",
+                details={"target": "ai_origin"},
+            ),
+            item(
+                signal_type="content",
+                detector_id="editing",
+                evidence_group="editing",
+                finding="not_detected",
+                details={"target": "manipulation"},
+            ),
+        ]
+    )
+    assert "Conflicting evidence" not in result.overall_assessment
+
+
+def test_same_target_disagreement_is_preserved():
+    result = fuse(
+        [
+            item(signal_type="content", details={"target": "ai_origin"}),
+            item(
+                signal_type="content",
+                provider_id="other",
+                finding="not_detected",
+                details={"target": "ai_origin"},
+            ),
+        ]
+    )
+    assert "Conflicting evidence" in result.overall_assessment
+
+
+def test_distinct_positive_targets_can_coexist():
+    result = fuse(
+        [
+            item(signal_type="content", details={"target": "ai_origin"}),
+            item(signal_type="content", details={"target": "manipulation"}),
+        ]
+    )
+    assert "AI-origin classifier indicators detected" in result.overall_assessment
+    assert "Manipulation indicators detected" in result.overall_assessment
+
+
+def test_failed_groups_have_no_detected_signal():
+    assert fuse([item(status="error", finding="error")]).groups[0]["independent_signals"] == 0

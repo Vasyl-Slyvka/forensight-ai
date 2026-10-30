@@ -80,6 +80,7 @@ def test_audio_metadata_and_duration(tmp_path, settings):
     media = inspect_media(path, settings)
     assert media.modality == "audio"
     assert media.metadata["sample_rate"] == 16000
+    assert media.metadata["channels"] == 1
     assert media.metadata["duration_seconds"] == pytest.approx(0.2, abs=0.02)
     limited = settings.model_copy(update={"max_duration_seconds": 0.1})
     with pytest.raises(MediaError, match="duration"):
@@ -162,3 +163,158 @@ def test_cleanup_refuses_storage_root_and_traversal(tmp_path):
     asset.mkdir()
     remove_asset_directory(root, asset)
     assert not asset.exists()
+
+
+def test_mp3_with_album_art_remains_audio(tmp_path, settings):
+    binary = ffmpeg_binary(settings)
+    audio = tmp_path / "source.wav"
+    make_wav(audio, seconds=1)
+    cover = tmp_path / "cover.png"
+    Image.new("RGB", (32, 32), "cyan").save(cover)
+    path = tmp_path / "album.mp3"
+    result = run_tool(
+        [
+            binary,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(audio),
+            "-i",
+            str(cover),
+            "-map",
+            "0:a",
+            "-map",
+            "1:v",
+            "-c:a",
+            "libmp3lame",
+            "-c:v",
+            "png",
+            "-id3v2_version",
+            "3",
+            "-disposition:v",
+            "attached_pic",
+            str(path),
+        ],
+        settings,
+    )
+    assert result.returncode == 0, result.stderr
+    media = inspect_media(path, settings)
+    assert media.modality == "audio"
+    assert media.mime_type == "audio/mpeg"
+
+
+@pytest.mark.parametrize("format,mime", [("JPEG", "image/jpeg"), ("WEBP", "image/webp")])
+def test_supported_image_formats(tmp_path, settings, format, mime):
+    path = tmp_path / "media"
+    Image.new("RGB", (32, 24), "blue").save(path, format=format)
+    media = inspect_media(path, settings)
+    assert media.mime_type == mime
+    assert media.metadata["height"] == 24
+
+
+@pytest.mark.parametrize(
+    "codec,extension,mime",
+    [
+        ("flac", ".flac", "audio/flac"),
+        ("aac", ".aac", "audio/aac"),
+        ("libopus", ".opus", "audio/ogg"),
+    ],
+)
+def test_supported_audio_formats(tmp_path, settings, codec, extension, mime):
+    audio = tmp_path / "source.wav"
+    make_wav(audio)
+    path = tmp_path / ("encoded" + extension)
+    binary = ffmpeg_binary(settings)
+    result = run_tool(
+        [
+            binary,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(audio),
+            "-c:a",
+            codec,
+            str(path),
+        ],
+        settings,
+    )
+    assert result.returncode == 0, result.stderr
+    media = inspect_media(path, settings)
+    assert media.modality == "audio"
+    assert media.mime_type == mime
+    assert 0 < media.metadata["duration_seconds"] < 1
+
+
+@pytest.mark.parametrize(
+    "codec,extension,mime",
+    [
+        ("libx264", ".mov", "video/quicktime"),
+        ("libvpx-vp9", ".webm", "video/webm"),
+    ],
+)
+def test_supported_video_containers(tmp_path, settings, codec, extension, mime):
+    path = tmp_path / ("encoded" + extension)
+    binary = ffmpeg_binary(settings)
+    result = run_tool(
+        [
+            binary,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=navy:s=96x64:r=5:d=0.4",
+            "-c:v",
+            codec,
+            "-threads",
+            "1",
+            str(path),
+        ],
+        settings,
+    )
+    assert result.returncode == 0, result.stderr
+    media = inspect_media(path, settings)
+    assert media.modality == "video"
+    assert media.mime_type == mime
+
+
+def test_surround_audio_channel_count(tmp_path, settings):
+    path = tmp_path / "surround.flac"
+    binary = ffmpeg_binary(settings)
+    result = run_tool(
+        [
+            binary,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=16000:cl=5.1",
+            "-t",
+            "0.2",
+            "-c:a",
+            "flac",
+            str(path),
+        ],
+        settings,
+    )
+    assert result.returncode == 0, result.stderr
+    media = inspect_media(path, settings)
+    assert media.metadata["channels"] == 6
+
+
+def test_subprocess_output_is_bounded(settings):
+    import sys
+
+    with pytest.raises(MediaError, match="output exceeded"):
+        run_tool(
+            [sys.executable, "-c", "import sys; sys.stdout.write('x'*(5*1024*1024))"], settings
+        )

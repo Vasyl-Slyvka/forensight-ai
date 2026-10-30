@@ -13,7 +13,7 @@ from app.core.config import Settings
 from app.core.database import Database, Job
 from app.fusion import fuse
 from app.schemas import Evidence, Report
-from app.services.media import preprocess_video
+from app.services.media import hash_file, preprocess_video
 from app.services.storage import remove_asset_directory
 
 logger = logging.getLogger("forensight.worker")
@@ -114,6 +114,17 @@ class Worker:
         path = self.asset_path(job_id)
         history: list[dict[str, Any]] = []
         try:
+            if (
+                path.stat().st_size != job.media.size_bytes
+                or await asyncio.to_thread(hash_file, path) != job.media.sha256
+            ):
+                self.database.update_running(
+                    job_id,
+                    status="failed",
+                    stage="Integrity check failed",
+                    error="Stored original no longer matches the uploaded SHA-256; no detectors were invoked.",
+                )
+                return
             if job.media.modality == "video":
                 self.database.update_running(
                     job_id, stage="Sampling representative frames", progress=15

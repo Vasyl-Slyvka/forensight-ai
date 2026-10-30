@@ -5,8 +5,9 @@ import re
 import shutil
 import subprocess
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from PIL import Image, UnidentifiedImageError
 
@@ -44,20 +45,45 @@ def ffmpeg_binary(settings: Settings) -> str | None:
 
 def run_tool(args: list[str], settings: Settings) -> subprocess.CompletedProcess[str]:
     try:
-        return subprocess.run(
+        process = subprocess.Popen(
             args,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=settings.subprocess_timeout_seconds,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-    except subprocess.TimeoutExpired as exc:
-        raise MediaError("Media processing exceeded the subprocess time limit") from exc
     except OSError as exc:
         raise MediaError("Required media processing executable is unavailable") from exc
+    assert process.stdout is not None and process.stderr is not None
+
+    def capture(stream: IO[bytes]) -> str:
+        payload = bytearray()
+        while block := stream.read(65536):
+            payload.extend(block)
+            if len(payload) > 4 * 1024 * 1024:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+                raise MediaError("Media subprocess output exceeded the safety limit")
+        return payload.decode("utf-8", errors="replace")
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            stdout = pool.submit(capture, process.stdout)
+            stderr = pool.submit(capture, process.stderr)
+            try:
+                returncode = process.wait(timeout=settings.subprocess_timeout_seconds)
+            except subprocess.TimeoutExpired as exc:
+                process.kill()
+                process.wait()
+                raise MediaError("Media processing exceeded the subprocess time limit") from exc
+            return subprocess.CompletedProcess(args, returncode, stdout.result(), stderr.result())
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        process.stdout.close()
+        process.stderr.close()
 
 
 def _av_signature(head: bytes) -> bool:
@@ -65,7 +91,7 @@ def _av_signature(head: bytes) -> bool:
         head.startswith((b"fLaC", b"OggS", b"ID3", b"\x1aE\xdf\xa3"))
         or head[:4] == b"RIFF"
         and head[8:12] == b"WAVE"
-        or head[4:8] == b"ftyp"
+        or head[4:8] in {b"ftyp", b"moov", b"mdat", b"wide"}
         or len(head) > 1
         and head[0] == 255
         and head[1] & 0xE0 == 0xE0
@@ -89,6 +115,17 @@ def _rate(value: str) -> float:
     )
 
 
+def _channel_count(layout: str) -> int | None:
+    named = {"mono": 1, "stereo": 2, "quad": 4, "hexagonal": 6, "octagonal": 8}
+    if layout in named:
+        return named[layout]
+    numbered = re.match(r"^(\d+(?:\.\d+)+)", layout)
+    if numbered:
+        return sum(int(part) for part in numbered[1].split("."))
+    count = re.match(r"^(\d+) channels?", layout)
+    return int(count[1]) if count else None
+
+
 def _probe_av(path: Path, settings: Settings) -> dict[str, Any]:
     probe = settings.ffprobe_path or shutil.which("ffprobe")
     if probe:
@@ -102,7 +139,7 @@ def _probe_av(path: Path, settings: Settings) -> dict[str, Any]:
                 "-max_alloc",
                 "67108864",
                 "-show_entries",
-                "format=format_name,duration,start_time:stream=codec_type,codec_name,width,height,avg_frame_rate,sample_rate,channels,duration,start_time",
+                "format=format_name,duration,start_time:stream=index,codec_type,codec_name,width,height,avg_frame_rate,sample_rate,channels,duration,start_time:stream_disposition=attached_pic",
                 "-of",
                 "json",
                 str(path),
@@ -145,6 +182,8 @@ def _probe_av(path: Path, settings: Settings) -> dict[str, Any]:
     for line in output.splitlines():
         if "Stream #" not in line:
             continue
+        stream_match = re.search(r"Stream #0:(\d+)", line)
+        stream_index = int(stream_match[1]) if stream_match else len(streams)
         audio = re.search(r"Audio: ([\w]+).*?(\d+) Hz, ([^,]+)", line)
         video = re.search(r"Video: ([\w]+).*? (\d{2,6})x(\d{2,6})", line)
         if audio:
@@ -152,17 +191,19 @@ def _probe_av(path: Path, settings: Settings) -> dict[str, Any]:
             streams.append(
                 {
                     "codec_type": "audio",
+                    "index": stream_index,
                     "codec_name": audio[1],
                     "sample_rate": int(audio[2]),
-                    "channels": {"mono": 1, "stereo": 2}.get(channel_text),
+                    "channels": _channel_count(channel_text),
                     "channel_layout": channel_text,
                 }
             )
-        if video:
+        if video and "attached pic" not in line.lower():
             fps = re.search(r"([\d.]+) fps", line)
             streams.append(
                 {
                     "codec_type": "video",
+                    "index": stream_index,
                     "codec_name": video[1],
                     "width": int(video[2]),
                     "height": int(video[3]),
@@ -241,7 +282,14 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
     streams = metadata["streams"]
     if len(streams) > 16:
         raise MediaError("Media stream count exceeds the processing limit")
-    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    video = next(
+        (
+            s
+            for s in streams
+            if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
+        ),
+        None,
+    )
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if audio:
         sample_rate = _finite_number(audio.get("sample_rate"))
@@ -266,13 +314,22 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
         metadata.update(
             width=width, height=height, fps=_rate(str(video.get("avg_frame_rate", "0")))
         )
+        metadata["video_stream_index"] = video.get("index", 0)
     if not audio and not video:
         raise MediaError("No supported audio or video stream")
     container = str(metadata["format"].get("format_name", ""))
     if video:
         if not any(name in container.split(",") for name in ("mov", "mp4", "webm", "matroska")):
             raise MediaError("Supported video containers: MP4, MOV and WebM")
-        mime = "video/webm" if "webm" in container else "video/mp4"
+        mime = (
+            "video/webm"
+            if "webm" in container
+            else "video/quicktime"
+            if head[8:12] == b"qt  " or head[4:8] in {b"moov", b"mdat", b"wide"}
+            else "video/mp4"
+        )
+        if head[4:8] == b"ftyp":
+            metadata["container_brand"] = head[8:12].decode("ascii", errors="replace")
     else:
         mime = next(
             (
@@ -314,8 +371,7 @@ def inspect_media(path: Path, settings: Settings) -> MediaAsset:
             "67108864",
             "-i",
             str(path),
-            "-map",
-            "0:v:0?",
+            *(["-map", f"0:{video.get('index', 0)}"] if video else []),
             "-map",
             "0:a:0?",
             "-t",
@@ -377,7 +433,7 @@ def preprocess_video(
                 "-i",
                 str(path),
                 "-map",
-                "0:v:0",
+                f"0:{media.metadata.get('video_stream_index', 0)}",
                 "-frames:v",
                 "1",
                 "-vf",

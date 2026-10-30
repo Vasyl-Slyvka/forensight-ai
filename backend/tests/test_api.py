@@ -197,3 +197,23 @@ def test_missing_detector_isolated(settings, image_bytes, monkeypatch):
         assert job["status"] == "completed"
         assert any(e["status"] == "error" for e in job["report"]["evidence"])
         assert "secret credentials" not in json.dumps(job)
+
+
+def test_changed_stored_original_is_not_analyzed(settings, image_bytes):
+    import asyncio
+
+    with TestClient(create_app(settings, start_worker=False)) as client:
+        job_id = client.post("/api/v1/analyses", files={"file": ("file.png", image_bytes)}).json()[
+            "id"
+        ]
+        original = settings.assets_dir / job_id / "original"
+        changed = bytearray(original.read_bytes())
+        changed[-1] ^= 1
+        original.write_bytes(changed)
+        worker = client.app.state.worker
+        assert client.app.state.database.claim() == job_id
+        asyncio.run(worker.process(job_id))
+        job = client.get(f"/api/v1/analyses/{job_id}").json()
+        assert job["status"] == "failed"
+        assert job["report"] is None
+        assert "SHA-256" in job["error"]
