@@ -108,5 +108,8 @@ Local container execution remains blocked by the stopped engine. GitHub CI inclu
 Linux native/browser checks and container build/startup/upload/report/deletion smoke;
 remote execution results and publication are recorded below after verification.
 
-Publication status: local source is prepared; remote publication has not yet been
-claimed in this audit. No existing repository is overwritten.
+Publication verified: [Vasyl-Slyvka/forensight-ai](https://github.com/Vasyl-Slyvka/forensight-ai)
+is public, its default branch is `main`, and the initial published commit matched
+local commit `0e7f5b33357f62212316fc77fd9f90fd4c10ef0d`. A new repository was created;
+no existing repository was overwritten. Actions is enabled and the CI workflow is
+active. Remote job results will be added after an executed run is verified.
