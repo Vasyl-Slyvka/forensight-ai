@@ -16,7 +16,7 @@ export function SettingsPage({
 }: {
   capabilities: Capabilities | null;
   preferences: Preferences;
-  onSave: (p: Preferences) => void;
+  onSave: (p: Preferences) => boolean;
 }) {
   const [draft, setDraft] = useState(preferences);
   const [saved, setSaved] = useState(false);
@@ -25,8 +25,7 @@ export function SettingsPage({
     setSaved(false);
   };
   const save = () => {
-    onSave(draft);
-    setSaved(true);
+    setSaved(onSave(draft));
   };
   return (
     <>
@@ -139,7 +138,10 @@ export function SettingsPage({
                   <input
                     type="checkbox"
                     checked={draft.detectors.includes(p.provider_id)}
-                    disabled={p.capability_status !== "available"}
+                    disabled={
+                      p.capability_status !== "available" &&
+                      !draft.detectors.includes(p.provider_id)
+                    }
                     onChange={(e) =>
                       update({
                         detectors: e.target.checked

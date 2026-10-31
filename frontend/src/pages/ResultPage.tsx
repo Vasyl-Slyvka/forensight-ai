@@ -94,7 +94,14 @@ export function ResultPage({
               </button>
             )}
           </div>
-          <div className="progress-track">
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-label="Analysis processing progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
             <span style={{ width: `${percent}%` }} />
           </div>
           <p className="microcopy">
@@ -156,6 +163,7 @@ export function ResultPage({
               <button
                 key={t}
                 className={t === tab ? "active" : ""}
+                aria-pressed={t === tab}
                 onClick={() => setTab(t)}
               >
                 {t === "overview"
@@ -250,7 +258,13 @@ export function ResultPage({
                   Findings about the same underlying signal are grouped instead
                   of counted as independent votes.
                 </p>
-                <pre>{JSON.stringify(report.fusion.groups, null, 2)}</pre>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Dependency group details"
+                >
+                  {JSON.stringify(report.fusion.groups, null, 2)}
+                </pre>
               </section>
             </>
           )}
@@ -271,7 +285,13 @@ export function ResultPage({
                   <dd className="mono break-all">{a.id}</dd>
                 </dl>
                 <h3>Extracted metadata</h3>
-                <pre>{JSON.stringify(media?.metadata, null, 2)}</pre>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Extracted media metadata"
+                >
+                  {JSON.stringify(media?.metadata, null, 2)}
+                </pre>
               </section>
               <section className="panel technical-panel">
                 <h2>Preprocessing history</h2>
@@ -279,11 +299,21 @@ export function ResultPage({
                   Evidence from derived assets is distinguished from evidence
                   checked against the original.
                 </p>
-                <pre>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Media preprocessing history"
+                >
                   {JSON.stringify(report.preprocessing_history, null, 2)}
                 </pre>
                 <h3>Execution options</h3>
-                <pre>{JSON.stringify(a.options, null, 2)}</pre>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Analysis execution options"
+                >
+                  {JSON.stringify(a.options, null, 2)}
+                </pre>
               </section>
             </div>
           )}
@@ -381,11 +411,23 @@ function EvidenceList({
             </dl>
             {e.error && <div className="error-banner">{e.error}</div>}
             <h4>Underlying result</h4>
-            <pre>{JSON.stringify(e.details, null, 2)}</pre>
+            <pre
+              tabIndex={0}
+              role="region"
+              aria-label="Underlying detector result"
+            >
+              {JSON.stringify(e.details, null, 2)}
+            </pre>
             {!compact && (
               <>
                 <h4>Preprocessing</h4>
-                <pre>{JSON.stringify(e.preprocessing_history, null, 2)}</pre>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Detector preprocessing history"
+                >
+                  {JSON.stringify(e.preprocessing_history, null, 2)}
+                </pre>
                 <h4>Raw response reference</h4>
                 <p className="mono">
                   {e.raw_response_reference ??

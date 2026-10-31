@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   CircleHelp,
@@ -40,9 +40,36 @@ const labels: Record<Page, string> = {
 
 function loadPreferences(): Preferences {
   try {
+    const stored: unknown = JSON.parse(
+      localStorage.getItem("forensight-preferences") ?? "{}",
+    );
+    if (!stored || typeof stored !== "object" || Array.isArray(stored))
+      return defaults;
+    const value = stored as Record<string, unknown>;
+    const supported = ["diagnostics", "c2pa", "local_ml", "openai", "resemble"];
+    const bounded = (candidate: unknown, fallback: number) =>
+      typeof candidate === "number" && Number.isFinite(candidate)
+        ? Math.max(1, Math.min(60, candidate))
+        : fallback;
     return {
-      ...defaults,
-      ...JSON.parse(localStorage.getItem("forensight-preferences") ?? "{}"),
+      mode:
+        value.mode === "local" ||
+        value.mode === "hybrid" ||
+        value.mode === "cloud"
+          ? value.mode
+          : defaults.mode,
+      detectors: Array.isArray(value.detectors)
+        ? [
+            ...new Set(
+              value.detectors.filter(
+                (id): id is string =>
+                  typeof id === "string" && supported.includes(id),
+              ),
+            ),
+          ]
+        : defaults.detectors,
+      frame_interval_seconds: bounded(value.frame_interval_seconds, 5),
+      max_frames: Math.round(bounded(value.max_frames, 12)),
     };
   } catch {
     return defaults;
@@ -64,16 +91,37 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [smallScreen, setSmallScreen] = useState(
+    () => window.matchMedia("(max-width: 760px)").matches,
+  );
+  const main = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  const previousPage = useRef(page);
+  const refreshGeneration = useRef(0);
+  const refreshPending = useRef(false);
+  const selectionGeneration = useRef(0);
   const refresh = useCallback(async (offset = 0) => {
+    const generation = ++refreshGeneration.current;
+    refreshPending.current = true;
     try {
       const [caps, rows] = await Promise.all([
         api.capabilities(),
         api.history(offset),
       ]);
+      let currentRows = rows;
+      if (offset > 0 && offset >= rows.total) {
+        const lastPage = Math.max(
+          0,
+          Math.floor((rows.total - 1) / rows.limit) * rows.limit,
+        );
+        currentRows = await api.history(lastPage);
+      }
+      if (generation !== refreshGeneration.current) return;
       setCapabilities(caps);
-      setHistory(rows);
+      setHistory(currentRows);
       setConnected(true);
     } catch (e) {
+      if (generation !== refreshGeneration.current) return;
       setConnected(false);
       setError(
         e instanceof Error
@@ -81,7 +129,10 @@ export default function App() {
           : "Cannot connect to the analysis service.",
       );
     } finally {
-      setLoading(false);
+      if (generation === refreshGeneration.current) {
+        refreshPending.current = false;
+        setLoading(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -89,38 +140,91 @@ export default function App() {
   }, [refresh]);
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || refreshPending.current) return;
       void refresh(history.offset);
     }, 6000);
     return () => window.clearInterval(timer);
   }, [refresh, history.offset]);
   useEffect(() => {
     if (!active || !ongoing(active)) return;
+    let disposed = false;
+    let pending = false;
+    const id = active.id;
     const timer = window.setInterval(() => {
+      if (pending) return;
+      pending = true;
       void api
-        .analysis(active.id)
-        .then(setActive)
-        .catch((e: Error) => setError(e.message));
+        .analysis(id)
+        .then((next) => {
+          if (!disposed)
+            setActive((current) => (current?.id === id ? next : current));
+        })
+        .catch((e: Error) => {
+          if (!disposed) setError(e.message);
+        })
+        .finally(() => {
+          pending = false;
+        });
     }, 1500);
-    return () => window.clearInterval(timer);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
   }, [active]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 760px)");
+    const resize = (event: MediaQueryListEvent) =>
+      setSmallScreen(event.matches);
+    query.addEventListener("change", resize);
+    return () => query.removeEventListener("change", resize);
+  }, []);
+  useEffect(() => {
+    if (previousPage.current === page) return;
+    previousPage.current = page;
+    main.current?.focus();
+    window.scrollTo(0, 0);
+  }, [page]);
+  useEffect(() => {
+    if (!mobileNav) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileNav(false);
+        menu.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [mobileNav]);
   const navigate = (next: Page) => {
+    selectionGeneration.current += 1;
     setPage(next);
     setMobileNav(false);
     setError("");
     if (next === "dashboard") void refresh(0);
   };
   const openAnalysis = async (id: string) => {
+    const generation = ++selectionGeneration.current;
     try {
-      setActive(await api.analysis(id));
+      const selected = await api.analysis(id);
+      if (generation !== selectionGeneration.current) return;
+      setActive(selected);
       navigate("result");
     } catch (e) {
-      setError((e as Error).message);
+      if (generation === selectionGeneration.current)
+        setError((e as Error).message);
     }
   };
   const save = (next: Preferences) => {
     setPreferences(next);
-    localStorage.setItem("forensight-preferences", JSON.stringify(next));
+    try {
+      localStorage.setItem("forensight-preferences", JSON.stringify(next));
+      return true;
+    } catch {
+      setError(
+        "Browser storage is unavailable. Preferences apply to this session only.",
+      );
+      return false;
+    }
   };
   const remove = async (id: string) => {
     if (
@@ -142,7 +246,14 @@ export default function App() {
   };
   return (
     <div className="app-shell">
-      <aside className={`sidebar ${mobileNav ? "is-open" : ""}`}>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <aside
+        id="workspace-navigation"
+        className={`sidebar ${mobileNav ? "is-open" : ""}`}
+        inert={smallScreen && !mobileNav}
+      >
         <a
           className="brand"
           href="#"
@@ -178,6 +289,7 @@ export default function App() {
             <button
               key={target}
               className={`nav-item ${page === target ? "selected" : ""}`}
+              aria-current={page === target ? "page" : undefined}
               onClick={() => navigate(target)}
             >
               <Icon size={18} />
@@ -209,7 +321,10 @@ export default function App() {
           <div className="breadcrumbs">
             <button
               className="mobile-menu icon-button"
+              ref={menu}
               aria-label="Toggle navigation"
+              aria-expanded={mobileNav}
+              aria-controls="workspace-navigation"
               onClick={() => setMobileNav(!mobileNav)}
             >
               <Menu size={20} />
@@ -235,7 +350,7 @@ export default function App() {
             <div className="user-avatar">FS</div>
           </div>
         </header>
-        <main>
+        <main id="main-content" tabIndex={-1} ref={main}>
           {error && (
             <div className="error-banner" role="alert">
               <ShieldQuestion size={18} />
@@ -301,6 +416,7 @@ export default function App() {
           )}
           {page === "result" && active && (
             <ResultPage
+              key={active.id}
               analysis={active}
               onDelete={() => void remove(active.id)}
               onCancel={() =>

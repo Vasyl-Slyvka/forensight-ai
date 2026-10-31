@@ -55,12 +55,17 @@ export function UploadPage({
       return;
     }
     setFile(chosen);
+    setConsent(false);
+    setWatermark(false);
     onError("");
   };
   const eligible = (capabilities?.providers ?? []).filter((p) =>
     mode === "local" ? !p.external : mode === "cloud" ? p.external : true,
   );
-  const selected = eligible.filter((p) => detectors.includes(p.provider_id));
+  const selected = eligible.filter(
+    (p) =>
+      p.capability_status === "available" && detectors.includes(p.provider_id),
+  );
   const external = selected.filter((p) => p.external);
   const settings = capabilities?.settings as
     | (Capabilities["settings"] & {
@@ -68,10 +73,13 @@ export function UploadPage({
         watermark_enabled?: boolean;
       })
     | undefined;
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
     setDetectors((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
+    setConsent(false);
+    setWatermark(false);
+  };
   const submit = async () => {
     if (!file) return;
     setBusy(true);
@@ -81,7 +89,11 @@ export function UploadPage({
         mode,
         detectors: selected.map((p) => p.provider_id),
         external_consent: consent && mode !== "local",
-        watermark_consent: watermark && consent && mode !== "local",
+        watermark_consent:
+          watermark &&
+          consent &&
+          mode !== "local" &&
+          external.some((provider) => provider.provider_id === "resemble"),
         frame_interval_seconds: preferences.frame_interval_seconds,
         max_frames: Math.min(
           preferences.max_frames,
@@ -121,6 +133,7 @@ export function UploadPage({
               ref={input}
               className="visually-hidden"
               type="file"
+              aria-label="Choose media file"
               accept="image/png,image/jpeg,image/webp,audio/wav,audio/mpeg,audio/flac,audio/aac,audio/ogg,.opus,video/mp4,video/quicktime,video/webm"
               onChange={(e) => choose(e.target.files?.[0])}
             />
@@ -205,6 +218,7 @@ export function UploadPage({
                 <button
                   key={m}
                   className={mode === m ? "active" : ""}
+                  aria-pressed={mode === m}
                   onClick={() => {
                     setMode(m);
                     setConsent(false);
@@ -235,7 +249,7 @@ export function UploadPage({
                   >
                     <input
                       type="checkbox"
-                      checked={detectors.includes(p.provider_id)}
+                      checked={enabled && detectors.includes(p.provider_id)}
                       disabled={!enabled}
                       onChange={() => toggle(p.provider_id)}
                     />
@@ -284,7 +298,10 @@ export function UploadPage({
                   <input
                     type="checkbox"
                     checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
+                    onChange={(e) => {
+                      setConsent(e.target.checked);
+                      if (!e.target.checked) setWatermark(false);
+                    }}
                   />
                   I consent to sharing this file with the selected providers and
                   any applicable API charges.
@@ -368,7 +385,9 @@ export function UploadPage({
           </button>
           <p className="microcopy center">
             {file
-              ? `${file.name} · ${size(file.size)}`
+              ? selected.length
+                ? `${file.name} · ${size(file.size)}`
+                : "Select at least one available check to continue."
               : "Choose a file to begin"}
           </p>
         </aside>

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
@@ -68,6 +69,10 @@ test("real local upload, evidence, reports, history and deletion", async ({
     );
     expect(reportResponse.ok()).toBeTruthy();
     const report = await reportResponse.json();
+    const summaryAccessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(summaryAccessibility.violations).toEqual([]);
     expect(report.disclaimer).toBe(disclaimer);
     expect(
       report.evidence.every(
@@ -106,6 +111,10 @@ test("real local upload, evidence, reports, history and deletion", async ({
     await expect(
       page.getByText("Execution status", { exact: true }).first(),
     ).toBeVisible();
+    const evidenceAccessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(evidenceAccessibility.violations).toEqual([]);
     await page
       .getByRole("button", { name: "Technical record", exact: true })
       .click();
