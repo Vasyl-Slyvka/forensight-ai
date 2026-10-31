@@ -1,5 +1,8 @@
 # Executed validation and independent audit
 
+This is the preserved **release-candidate** engineering record. For fresh stable
+release results and the final audit, read [FINAL_AUDIT.md](FINAL_AUDIT.md).
+
 Dates: **2026-10-30–31** (Europe/Kyiv). This records executed checks, not estimated detector accuracy.
 Implementation host: Windows, Python 3.13.15, Node 24.22.1 and pnpm 11.25.0.
 Exact tested package snapshots are in validation-environment.txt (clean base install)

@@ -1,5 +1,18 @@
 # Account-level GitHub Actions restriction
 
+## Current owner-reported status
+
+The owner reports that a support ticket has **already been submitted**. They also
+reported a $0/$0 Actions budget with “Usage blocked” and a payment-method requirement
+for editing that budget. Those account details were supplied by the owner; this
+finalization did not inspect or change billing settings, add payment methods,
+enable paid services, bypass restrictions or retry rejected dispatches.
+
+Remote CI remains externally blocked until an actual successful run is verified.
+It is not a software release blocker when corresponding local checks pass. The
+historical diagnostic/request draft below is retained for context; it is not a
+request to submit another ticket. No support message was sent by this automation.
+
 The source repository is public and its CI workflow is active. On 2026-10-30,
 GitHub rejected a manual dispatch before creating a run. Repository-level Actions
 permissions were checked and reported `enabled: true`, `allowed_actions: all`.

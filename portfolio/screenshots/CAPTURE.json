@@ -1,0 +1,34 @@
+{
+  "captured_at_utc": "2026-10-31T18:34:22.455Z",
+  "source": "Actual localhost application; no mocked responses or edited results",
+  "sample": "Original procedural PNG from scripts/create_samples.py",
+  "sample_sha256": "21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae",
+  "analysis_id": "eeb03cb0-a1fe-42a5-b166-7d37535859b6",
+  "providers": [
+    {
+      "provider_id": "diagnostics",
+      "detector_version": "1",
+      "status": "completed"
+    },
+    {
+      "provider_id": "c2pa",
+      "detector_version": "0.38.1",
+      "status": "completed"
+    },
+    {
+      "provider_id": "local_ml",
+      "detector_version": "29e4cf9efc543845610045f6ba7e88e5cf9d9301",
+      "status": "completed"
+    }
+  ],
+  "independent_accuracy_established": false,
+  "desktop_viewport": {
+    "width": 1280,
+    "height": 960
+  },
+  "mobile_viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "video_recorded": true
+}

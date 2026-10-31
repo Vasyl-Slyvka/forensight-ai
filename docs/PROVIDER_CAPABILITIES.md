@@ -97,7 +97,7 @@ Runtime verified on an original procedural fixture, **without an accuracy claim*
 
 - Revision: `29e4cf9efc543845610045f6ba7e88e5cf9d9301`.
 - Weight SHA-256: `b38e7d3de2be44b224cb4cffe881a0c4b75f7283c5d4a2017fbadd58bd41fdef`, matched against official Hub LFS metadata.
-- Tested CPU PyTorch 2.15.0+cpu, Transformers 4.57.6 and safetensors 0.8.0 on Python 3.13/Windows.
+- Current tested runtime: CPU PyTorch 2.15.0+cpu, Transformers 5.22.1 and safetensors 0.8.0 on Python 3.13/Windows and the optional Linux image. The earlier 4.57.6 environment was upgraded after dependency advisories; see [final audit](FINAL_AUDIT.md) and retained [validation history](VALIDATION.md).
 
 Explicit provisioning, after installing `backend[ml]`:
 

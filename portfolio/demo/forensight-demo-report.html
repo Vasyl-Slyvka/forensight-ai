@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ForenSight report</title>
+<style>body{font:15px/1.6 system-ui;max-width:1000px;margin:40px auto;padding:0 24px;color:#142234}
+h1{color:#086b83}article{border-top:1px solid #cbd5e1;padding:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#f1f5f9;padding:16px}
+.notice{border-left:4px solid #086b83;padding:16px;background:#eaf7fa}@media print{body{margin:0}article{break-inside:avoid}}</style></head><body>
+<h1>ForenSight / Evidence report</h1><p>forensight-demo.png · 2026-10-31T18:33:41.663551+00:00</p>
+<p>Analysis eeb03cb0-a1fe-42a5-b166-7d37535859b6 · Schema 1.0</p>
+<p class="notice">Automated analysis provides supporting evidence, not definitive proof of authenticity or manipulation.</p>
+<h2>No supported signal detected</h2>
+<p>Evidence is partial and may be missing, degraded, or outside detector training distributions.</p><p>SHA-256: 21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae</p>
+<p>Origin: Not established<br>Manipulation: Not established<br>
+Provenance: No validated credentials established<br>Cross-modal: Not assessed: no implemented cross-modal model</p>
+<h2>Evidence</h2><article><h3>diagnostics · technical-inspection</h3><p>completed / not_detected</p><p>No supported technical inconsistency observed.</p><p>Signal: diagnostic · Group: diagnostics:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae</p><pre>{
+  &quot;evidence_id&quot;: &quot;27955a54-65af-49d8-a5d0-0930f7bbce03&quot;,
+  &quot;provider_id&quot;: &quot;diagnostics&quot;,
+  &quot;detector_id&quot;: &quot;technical-inspection&quot;,
+  &quot;detector_version&quot;: &quot;1&quot;,
+  &quot;modality&quot;: &quot;image&quot;,
+  &quot;signal_type&quot;: &quot;diagnostic&quot;,
+  &quot;status&quot;: &quot;completed&quot;,
+  &quot;finding&quot;: &quot;not_detected&quot;,
+  &quot;summary&quot;: &quot;No supported technical inconsistency observed.&quot;,
+  &quot;raw_score&quot;: null,
+  &quot;score_semantics&quot;: null,
+  &quot;calibration_status&quot;: &quot;uncalibrated&quot;,
+  &quot;timestamp_range&quot;: null,
+  &quot;source_asset_hash&quot;: &quot;21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;derived_asset_hash&quot;: null,
+  &quot;preprocessing_history&quot;: [],
+  &quot;issuer&quot;: null,
+  &quot;model_identifier&quot;: null,
+  &quot;evidence_group&quot;: &quot;diagnostics:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;error&quot;: null,
+  &quot;execution_time_ms&quot;: 0.08720599998923717,
+  &quot;raw_response_reference&quot;: null,
+  &quot;details&quot;: {
+    &quot;metadata&quot;: {
+      &quot;width&quot;: 640,
+      &quot;height&quot;: 400,
+      &quot;color_mode&quot;: &quot;RGB&quot;,
+      &quot;format&quot;: &quot;PNG&quot;,
+      &quot;metadata_keys&quot;: [
+        &quot;Description&quot;
+      ],
+      &quot;exif&quot;: {}
+    },
+    &quot;warnings&quot;: [],
+    &quot;limitations&quot;: [
+      &quot;Metadata is editable and can be absent.&quot;,
+      &quot;These checks do not classify AI generation or establish authenticity.&quot;
+    ]
+  }
+}</pre></article><article><h3>c2pa · c2pa-sdk</h3><p>completed / not_detected</p><p>No embedded Content Credentials found; origin remains unknown.</p><p>Signal: provenance · Group: c2pa:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae</p><pre>{
+  &quot;evidence_id&quot;: &quot;7e655c8c-1012-478c-b5dc-eb3f85f5c1fd&quot;,
+  &quot;provider_id&quot;: &quot;c2pa&quot;,
+  &quot;detector_id&quot;: &quot;c2pa-sdk&quot;,
+  &quot;detector_version&quot;: &quot;0.38.1&quot;,
+  &quot;modality&quot;: &quot;image&quot;,
+  &quot;signal_type&quot;: &quot;provenance&quot;,
+  &quot;status&quot;: &quot;completed&quot;,
+  &quot;finding&quot;: &quot;not_detected&quot;,
+  &quot;summary&quot;: &quot;No embedded Content Credentials found; origin remains unknown.&quot;,
+  &quot;raw_score&quot;: null,
+  &quot;score_semantics&quot;: null,
+  &quot;calibration_status&quot;: &quot;uncalibrated&quot;,
+  &quot;timestamp_range&quot;: null,
+  &quot;source_asset_hash&quot;: &quot;21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;derived_asset_hash&quot;: null,
+  &quot;preprocessing_history&quot;: [],
+  &quot;issuer&quot;: null,
+  &quot;model_identifier&quot;: null,
+  &quot;evidence_group&quot;: &quot;c2pa:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;error&quot;: null,
+  &quot;execution_time_ms&quot;: 368.02232199988794,
+  &quot;raw_response_reference&quot;: null,
+  &quot;details&quot;: {
+    &quot;validation_state&quot;: &quot;not_present&quot;
+  }
+}</pre></article><article><h3>local_ml · vit_ai_image</h3><p>completed / not_detected</p><p>Research image classifier label: real. This is not proof of authenticity or manipulation.</p><p>Signal: content · Group: vit:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae</p><pre>{
+  &quot;evidence_id&quot;: &quot;52573a40-74ab-4fa7-8b3c-aad159346ef1&quot;,
+  &quot;provider_id&quot;: &quot;local_ml&quot;,
+  &quot;detector_id&quot;: &quot;vit_ai_image&quot;,
+  &quot;detector_version&quot;: &quot;29e4cf9efc543845610045f6ba7e88e5cf9d9301&quot;,
+  &quot;modality&quot;: &quot;image&quot;,
+  &quot;signal_type&quot;: &quot;content&quot;,
+  &quot;status&quot;: &quot;completed&quot;,
+  &quot;finding&quot;: &quot;not_detected&quot;,
+  &quot;summary&quot;: &quot;Research image classifier label: real. This is not proof of authenticity or manipulation.&quot;,
+  &quot;raw_score&quot;: 0.057874005287885666,
+  &quot;score_semantics&quot;: &quot;Uncalibrated softmax score for Fake class; binary argmax decision.&quot;,
+  &quot;calibration_status&quot;: &quot;uncalibrated&quot;,
+  &quot;timestamp_range&quot;: null,
+  &quot;source_asset_hash&quot;: &quot;21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;derived_asset_hash&quot;: null,
+  &quot;preprocessing_history&quot;: [],
+  &quot;issuer&quot;: null,
+  &quot;model_identifier&quot;: &quot;dima806/deepfake_vs_real_image_detection&quot;,
+  &quot;evidence_group&quot;: &quot;vit:21a7d3b3c52dd8e1a5b326ebe8c4317a6e433b89a304de45bb441fcf2ce621ae&quot;,
+  &quot;error&quot;: null,
+  &quot;execution_time_ms&quot;: 6953.087525999763,
+  &quot;raw_response_reference&quot;: null,
+  &quot;details&quot;: {
+    &quot;target&quot;: &quot;ai_origin&quot;,
+    &quot;weights_sha256&quot;: &quot;b38e7d3de2be44b224cb4cffe881a0c4b75f7283c5d4a2017fbadd58bd41fdef&quot;,
+    &quot;label&quot;: &quot;real&quot;,
+    &quot;limitations&quot;: [
+      &quot;Known concept drift; no independent local accuracy validation.&quot;
+    ]
+  }
+}</pre></article><h2>Preprocessing</h2><pre>[]</pre>
+<h2>Limitations</h2><ul><li>No overall probability is computed; provider scores are not independently calibrated.</li><li>Absent watermarks or metadata do not establish authenticity or human origin.</li><li>Technical metadata diagnostics do not establish manipulation.</li><li>No lip synchronization or temporal multimodal classifier is implemented.</li></ul><p>Processing time: 6964 ms</p>
+<p>Print this document using your browser's Print command. Raw reports can contain sensitive metadata.</p>
+</body></html>

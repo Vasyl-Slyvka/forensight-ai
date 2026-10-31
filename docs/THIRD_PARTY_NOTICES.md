@@ -14,6 +14,9 @@ cryptographic and transitive dependencies retain their respective licenses.
 
 The web application uses React (MIT), Vite (MIT), TypeScript (Apache-2.0),
 and Lucide icons (ISC). Their notices must be retained in redistributed builds.
+Development-only accessibility checks use axe-core/@axe-core/playwright (MPL-2.0)
+with Playwright (Apache-2.0). These test libraries are not imported into the shipped
+browser application bundle.
 
 ## FFmpeg is a separately licensed executable
 
