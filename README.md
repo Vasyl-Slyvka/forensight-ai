@@ -17,7 +17,7 @@ These are genuine captures of the running application using original procedural
 demonstration media. They show executed workflows, **not measured detector accuracy**.
 
 [Quick start](#quick-start-with-docker) · [Final audit](docs/FINAL_AUDIT.md) ·
-[Documentation](docs/README.md) · [Portfolio package](portfolio/README.md) ·
+[Documentation](docs/README.md) · [Demo assets](portfolio/README.md) ·
 [GitHub releases](https://github.com/Vasyl-Slyvka/forensight-ai/releases)
 
 ## Why it exists
@@ -124,8 +124,8 @@ Its Fake-class softmax is not an authenticity probability or proof of malicious 
 5. Inspect versions, source hashes, uncalibrated scores and dependency groups.
 6. Download JSON or open the printable report; revisit history or delete local data.
 
-The [genuine demonstration package](portfolio/README.md) includes six screenshots,
-an original procedural fixture workflow and a short recording script.
+The [Demo assets](portfolio/README.md) include six genuine screenshots, a
+63.16-second video walkthrough, sample reports and a repeatable demonstration script.
 
 ## API overview
 

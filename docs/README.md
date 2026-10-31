@@ -4,7 +4,7 @@
 | --- | --- |
 | [Final audit](FINAL_AUDIT.md) | Fresh stable-release checks, concrete corrections, release gates and limitations |
 | [Installation](INSTALLATION.md) | Docker/native setup, optional model, configuration and troubleshooting |
-| [Portfolio package](../portfolio/README.md) | Genuine screenshots, demo script and ready-to-copy Upwork materials |
+| [Demo assets](../portfolio/README.md) | Genuine screenshots, video walkthrough, sample reports and technical highlights |
 | [Architecture](ARCHITECTURE.md) | API, storage, durable worker and adapter boundaries |
 | [Evidence model](EVIDENCE_MODEL.md) | Execution status, findings, trust, source scope and scores |
 | [Fusion policy](FUSION_METHODOLOGY.md) | Categorical rules, dependent signals and conflicts |
