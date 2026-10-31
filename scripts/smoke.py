@@ -3,23 +3,27 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import time
+from pathlib import Path
 
 import httpx
 from PIL import Image
 
 
-def smoke(base_url: str, timeout: float) -> None:
+def smoke(base_url: str, timeout: float, media_file: Path | None = None) -> None:
     sample = io.BytesIO()
     Image.new("RGB", (80, 60), "#17394f").save(sample, format="PNG")
+    payload = media_file.read_bytes() if media_file else sample.getvalue()
+    filename = media_file.name if media_file else "smoke.png"
     with httpx.Client(base_url=base_url.rstrip("/"), timeout=15, trust_env=False) as client:
         client.get("/api/v1/health").raise_for_status()
         client.get("/api/v1/providers").raise_for_status()
         response = client.post(
             "/api/v1/analyses",
-            files={"file": ("smoke.png", sample.getvalue(), "image/png")},
+            files={"file": (filename, payload, "application/octet-stream")},
             data={"options": json.dumps({"mode": "local", "detectors": ["diagnostics", "c2pa"]})},
         )
         response.raise_for_status()
@@ -41,7 +45,14 @@ def smoke(base_url: str, timeout: float) -> None:
             response.raise_for_status()
             report = response.json()
             assert report["analysis_id"] == analysis_id
-            assert len(report["media"]["sha256"]) == 64
+            assert report["media"]["sha256"] == hashlib.sha256(payload).hexdigest()
+            history = client.get("/api/v1/analyses", params={"limit": 100}).json()
+            assert analysis_id in {item["id"] for item in history["items"]}
+            if report["media"]["modality"] == "video":
+                assert any(
+                    step["operation"] == "representative_frame"
+                    for step in report["preprocessing_history"]
+                )
             assert report["evidence"] and report["fusion"]["overall_assessment"]
             assert "not definitive proof" in report["disclaimer"]
             assert all(e["status"] == "completed" for e in report["evidence"]), report["evidence"]
@@ -55,6 +66,7 @@ def smoke(base_url: str, timeout: float) -> None:
                         "status": "passed",
                         "analysis_id": analysis_id,
                         "evidence_count": len(report["evidence"]),
+                        "modality": report["media"]["modality"],
                         "assessment": report["fusion"]["overall_assessment"],
                     }
                 )
@@ -68,5 +80,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--timeout", type=float, default=60)
+    parser.add_argument(
+        "--media-file",
+        type=Path,
+        help="Optional local supported fixture; defaults to an original procedural PNG",
+    )
     args = parser.parse_args()
-    smoke(args.base_url, args.timeout)
+    smoke(args.base_url, args.timeout, args.media_file)

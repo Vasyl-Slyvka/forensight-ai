@@ -17,4 +17,5 @@ models
 .env
 examples/generated
 promt.md
+portfolio
 *.log

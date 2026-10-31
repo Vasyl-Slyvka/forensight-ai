@@ -60,8 +60,13 @@ def main() -> int:
             ".mp4",
             ".mov",
             ".webm",
-        } and not name.startswith("docs/images/"):
-            issues.append(f"Media outside reviewed documentation screenshots: {name}")
+        } and not (
+            name.startswith("docs/images/")
+            or name.startswith("portfolio/screenshots/")
+            and path.suffix.lower() == ".png"
+            or name == "portfolio/demo/forensight-walkthrough.webm"
+        ):
+            issues.append(f"Media outside reviewed documentation/portfolio screenshots: {name}")
         if path.stat().st_size > 5 * 1024 * 1024:
             issues.append(f"Tracked file exceeds 5 MiB: {name}")
             continue
