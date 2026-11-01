@@ -27,11 +27,17 @@ and [retrieval](https://docs.resemble.ai/api-reference/deepfake-detection/get-de
 - Bearer-authenticated multipart `POST https://app.resemble.ai/api/v2/detect` uploads the original with a canonical filename. `GET /api/v2/detect/{uuid}` polls bounded processing/completed/failed states and checks `success`; HTTP 200 alone is insufficient.
 - Supported image/audio/video MIME types; direct uploads capped at 150 MB. No public URL hosting or remote URL import is needed.
 - Requires a suitable account/credits, `FORENSIGHT_RESEMBLE_API_KEY`, global enablement and explicit upload/possible billing consent. No monetary estimate is invented.
-- Optional watermark analysis requires both `FORENSIGHT_ENABLE_RESEMBLE_WATERMARK=true` and per-analysis watermark consent. Extra billable analysis is off by default. Its independent asynchronous state is awaited; failures/timeouts preserve completed classifier evidence.
+- Optional watermark analysis requires both `FORENSIGHT_ENABLE_RESEMBLE_WATERMARK=true` and per-analysis watermark consent. Extra billable analysis is off by default. Its independent asynchronous state is awaited; failures/timeouts preserve classifier evidence from an already received top-level `completed` payload. Preservation of metrics from a still-`processing` payload is not implemented because their finality is unverified.
 - Native labels and scores remain uncalibrated. A broad fake-content label is not automatically equated with malicious manipulation. SynthID shares a dependency group across providers; other watermark identities remain separate.
 - Zero-retention mode is requested, not locally enforceable or guaranteed. Optional intelligence/reverse search/tracing are disabled. Remote processing may continue after local failure or shutdown.
 - Exactly one creation POST. Idempotent status reads have bounded transient backoff and respect numeric Retry-After headers within the overall timeout. Responses omit credential and URL fields.
 - Status: implemented, contract-tested; live account access, charges and provider retention compliance unverified.
+
+Resemble upload naming was rechecked on **2026-11-01** against the official
+[direct-upload constraints](https://docs.resemble.ai/detect/create): Ogg Opus uses
+the multipart filename `asset.ogg` and MIME `audio/ogg`, preserving original bytes.
+OpenAI retains its separate `.opus` filename. A strict local contract test covers
+both requests; no paid live rejection or acceptance was tested.
 
 ## Google SynthID
 

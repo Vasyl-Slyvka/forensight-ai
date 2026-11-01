@@ -185,7 +185,7 @@ def _probe_av(path: Path, settings: Settings) -> dict[str, Any]:
         stream_match = re.search(r"Stream #0:(\d+)", line)
         stream_index = int(stream_match[1]) if stream_match else len(streams)
         audio = re.search(r"Audio: ([\w]+).*?(\d+) Hz, ([^,]+)", line)
-        video = re.search(r"Video: ([\w]+).*? (\d{2,6})x(\d{2,6})", line)
+        video = re.search(r"Video: ([\w]+).*?, ([1-9]\d{0,5})x([1-9]\d{0,5})(?=,| \[| \(|$)", line)
         if audio:
             channel_text = audio[3].strip()
             streams.append(
