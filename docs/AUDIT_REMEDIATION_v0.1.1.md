@@ -1,5 +1,11 @@
 # Audit remediation — v0.1.1
 
+This is the historical pre-publication remediation record. Its authorization and
+release recommendation describe that earlier task. See the
+[release notes](releases/v0.1.1.md) and
+[GitHub release](https://github.com/Vasyl-Slyvka/forensight-ai/releases/tag/v0.1.1)
+for the subsequent owner-authorized publication.
+
 Date: **2026-11-01**, Europe/Kyiv. Baseline:
 `12ecf17a954d135a1d93790b198537e2f37471fc` on main.
 Branch: `fix/audit-remediation-v0.1.1`. Existing stable `v0.1.0` remains at

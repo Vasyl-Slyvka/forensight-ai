@@ -2,7 +2,7 @@
 
 | Start here | Contents |
 | --- | --- |
-| [v0.1.1 audit remediation](AUDIT_REMEDIATION_v0.1.1.md) | Reproductions, corrections, regression results and second-pass review; patch not yet published |
+| [v0.1.1 audit remediation](AUDIT_REMEDIATION_v0.1.1.md) | Reproductions, corrections, regression results and second-pass review; see [release notes](releases/v0.1.1.md) for publication details |
 | [Final audit](FINAL_AUDIT.md) | Fresh stable-release checks, concrete corrections, release gates and limitations |
 | [Installation](INSTALLATION.md) | Docker/native setup, optional model, configuration and troubleshooting |
 | [Demo assets](../portfolio/README.md) | Genuine screenshots, video walkthrough, sample reports and technical highlights |
