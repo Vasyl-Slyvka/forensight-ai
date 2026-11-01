@@ -1,6 +1,66 @@
 from collections import defaultdict
+from itertools import combinations
 
 from app.schemas import Evidence, FusionResult
+
+
+def c2pa_disagreements(evidence: list[Evidence]) -> tuple[list[str], list[str]]:
+    """Compare validation claims, never provider attribution or signer trust votes."""
+    candidates = [
+        e
+        for e in evidence
+        if e.status == "completed"
+        and e.signal_type == "provenance"
+        and ("c2pa" in e.detector_id.lower() or "c2pa" in e.evidence_group.lower())
+    ]
+    conflicts, unresolved = [], []
+    for left, right in combinations(candidates, 2):
+        if (left.source_asset_hash, left.derived_asset_hash, left.modality) != (
+            right.source_asset_hash,
+            right.derived_asset_hash,
+            right.modality,
+        ):
+            continue
+        if left.issuer and right.issuer and left.issuer != right.issuer:
+            continue
+        ids = [
+            e.details.get("manifest_id") or e.details.get("store", {}).get("active_manifest")
+            for e in (left, right)
+        ]
+        if all(ids) and ids[0] != ids[1]:
+            continue
+        states = [str(e.details.get("validation_state", "")).lower() for e in (left, right)]
+        # OpenAI's negative attribution is not a general manifest-absence claim.
+        if any(
+            e.provider_id == "openai" and state == "not_present"
+            for e, state in zip((left, right), states, strict=True)
+        ):
+            continue
+        positive = {"valid", "trusted"}
+        opposing = (any(s in positive for s in states) and "invalid" in states) or (
+            "not_present" in states and any(s in positive | {"invalid"} for s in states)
+        )
+        if not opposing:
+            continue
+        policies = [e.details.get("trust_policy") for e in (left, right)]
+        # A shared description such as "operator-supplied anchors" does not
+        # identify the anchors. Only the same SDK/default policy is comparable
+        # with the metadata currently captured by these adapters.
+        matched_policy = (
+            policies == ["no configured trust anchors", "no configured trust anchors"]
+            and left.detector_id == right.detector_id
+            and left.detector_version == right.detector_version
+            and left.detector_version not in {"unavailable", "provider-undisclosed"}
+        )
+        if all(ids) and matched_policy:
+            conflicts.append(
+                "C2PA verifiers report opposing validation results for the same manifest and policy; no winner is selected."
+            )
+        else:
+            unresolved.append(
+                "C2PA verifier disagreement on the same media scope: manifest identity or validation policy could not be matched. This is unresolved verification coverage, not proof of a same-claim contradiction."
+            )
+    return conflicts, unresolved
 
 
 def fuse(evidence: list[Evidence]) -> FusionResult:
@@ -26,7 +86,7 @@ def fuse(evidence: list[Evidence]) -> FusionResult:
     origin_negative_scopes: set[tuple[str, str, str]] = set()
     invalid_provenance = False
     provenance_states: set[str] = set()
-    conflicts: list[str] = []
+    conflicts, unresolved_c2pa = c2pa_disagreements(evidence)
     usable = [e for e in evidence if e.status == "completed" and e.signal_type != "diagnostic"]
     limitations = [
         "No overall probability is computed; provider scores are not independently calibrated.",
@@ -119,6 +179,9 @@ def fuse(evidence: list[Evidence]) -> FusionResult:
     if conflicts:
         assessments.append("Conflicting evidence")
         limitations.extend(conflicts)
+    if unresolved_c2pa:
+        assessments.append("C2PA verifier disagreement")
+        limitations.extend(unresolved_c2pa)
     if not positive_origin and not positive_content:
         assessments.append(
             "No supported signal detected"

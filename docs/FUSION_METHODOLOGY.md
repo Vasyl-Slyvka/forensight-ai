@@ -31,6 +31,15 @@ provider-supplied even when it reports validated credentials. A generic local ma
 and an OpenAI-specific AI attribution check answer different questions, so their
 presence/absence does not automatically conflict.
 
+C2PA validation comparisons require matching original/derived hashes and modality;
+known distinct issuers or manifests remain separate. Opposing validation states for
+the same manifest and identifiable default SDK policy produce “Conflicting evidence”.
+If manifest identity or policy cannot be matched, “C2PA verifier disagreement”
+discloses the unresolved scope without claiming a proven same-claim contradiction.
+An operator-anchor description alone does not identify a trust policy. Valid and
+trusted states do not conflict with each other, and absent OpenAI attribution does
+not contradict another issuer's credentials. Every verifier record remains intact.
+
 The classifier's documented target controls the resulting category. AI-origin and
 manipulation positives can coexist. A broader Resemble fake-content result is labeled
 “Content-based indicators detected” rather than automatically called malicious

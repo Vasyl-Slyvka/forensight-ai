@@ -152,6 +152,7 @@ def normalize_c2pa(raw: dict[str, Any], media: MediaAsset) -> Evidence:
         summary=f"Content Credentials present; SDK validation state: {validation}.",
         details={
             "validation_state": validation,
+            "manifest_id": store.get("active_manifest"),
             "declared_ai_actions": ai_actions,
             "ai_generation_declared": bool(ai_actions),
             "cryptographically_valid": validation in {"valid", "trusted"},
