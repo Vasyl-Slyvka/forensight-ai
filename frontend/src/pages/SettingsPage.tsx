@@ -8,6 +8,11 @@ import {
 } from "lucide-react";
 import type { Capabilities, Mode, Preferences } from "../types";
 import { readable, Status } from "../components/ui";
+import {
+  frameLimit,
+  normalizePreferences,
+  samplingError,
+} from "../preferences";
 
 export function SettingsPage({
   capabilities,
@@ -18,14 +23,29 @@ export function SettingsPage({
   preferences: Preferences;
   onSave: (p: Preferences) => boolean;
 }) {
-  const [draft, setDraft] = useState(preferences);
+  const maximum = frameLimit(capabilities?.settings.max_frames);
+  const [draft, setDraft] = useState(() =>
+    normalizePreferences(preferences, maximum),
+  );
+  const [frames, setFrames] = useState(String(draft.max_frames));
+  const [interval, setInterval] = useState(
+    String(draft.frame_interval_seconds),
+  );
+  const [validationError, setValidationError] = useState("");
   const [saved, setSaved] = useState(false);
   const update = (p: Partial<Preferences>) => {
     setDraft((old) => ({ ...old, ...p }));
     setSaved(false);
   };
   const save = () => {
-    setSaved(onSave(draft));
+    const count = frames.trim() ? Number(frames) : NaN;
+    const seconds = interval.trim() ? Number(interval) : NaN;
+    const error = samplingError(count, seconds, maximum);
+    setValidationError(error);
+    if (error) return;
+    setSaved(
+      onSave({ ...draft, max_frames: count, frame_interval_seconds: seconds }),
+    );
   };
   return (
     <>
@@ -43,6 +63,7 @@ export function SettingsPage({
           {saved ? "Preferences saved" : "Save preferences"}
         </button>
       </div>
+      {validationError && <p role="alert">{validationError}</p>}
       <div className="settings-grid">
         <div>
           <section className="panel settings-panel">
@@ -78,16 +99,12 @@ export function SettingsPage({
                   type="number"
                   min="1"
                   max="60"
-                  step="1"
-                  value={draft.frame_interval_seconds}
-                  onChange={(e) =>
-                    update({
-                      frame_interval_seconds: Math.max(
-                        1,
-                        Math.min(60, Number(e.target.value) || 1),
-                      ),
-                    })
-                  }
+                  step="any"
+                  value={interval}
+                  onChange={(e) => {
+                    setInterval(e.target.value);
+                    setSaved(false);
+                  }}
                 />
                 <span>sec</span>
               </div>
@@ -104,19 +121,13 @@ export function SettingsPage({
                   aria-label="Maximum sampled frames"
                   type="number"
                   min="1"
-                  max={capabilities?.settings.max_frames ?? 12}
-                  value={draft.max_frames}
-                  onChange={(e) =>
-                    update({
-                      max_frames: Math.max(
-                        1,
-                        Math.min(
-                          capabilities?.settings.max_frames ?? 12,
-                          Number(e.target.value) || 1,
-                        ),
-                      ),
-                    })
-                  }
+                  max={maximum}
+                  step="1"
+                  value={frames}
+                  onChange={(e) => {
+                    setFrames(e.target.value);
+                    setSaved(false);
+                  }}
                 />
                 <span>frames</span>
               </div>

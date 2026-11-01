@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "./api";
+import { defaults, normalizePreferences } from "./preferences";
 import type { Analysis, Capabilities, History, Preferences } from "./types";
 import { disclaimer, ongoing, Badge } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
@@ -24,12 +25,6 @@ import { SettingsPage } from "./pages/SettingsPage";
 
 type Page = "dashboard" | "upload" | "history" | "settings" | "result";
 
-const defaults: Preferences = {
-  mode: "local",
-  detectors: ["diagnostics", "c2pa"],
-  frame_interval_seconds: 5,
-  max_frames: 12,
-};
 const labels: Record<Page, string> = {
   dashboard: "Overview",
   upload: "New analysis",
@@ -43,34 +38,7 @@ function loadPreferences(): Preferences {
     const stored: unknown = JSON.parse(
       localStorage.getItem("forensight-preferences") ?? "{}",
     );
-    if (!stored || typeof stored !== "object" || Array.isArray(stored))
-      return defaults;
-    const value = stored as Record<string, unknown>;
-    const supported = ["diagnostics", "c2pa", "local_ml", "openai", "resemble"];
-    const bounded = (candidate: unknown, fallback: number) =>
-      typeof candidate === "number" && Number.isFinite(candidate)
-        ? Math.max(1, Math.min(60, candidate))
-        : fallback;
-    return {
-      mode:
-        value.mode === "local" ||
-        value.mode === "hybrid" ||
-        value.mode === "cloud"
-          ? value.mode
-          : defaults.mode,
-      detectors: Array.isArray(value.detectors)
-        ? [
-            ...new Set(
-              value.detectors.filter(
-                (id): id is string =>
-                  typeof id === "string" && supported.includes(id),
-              ),
-            ),
-          ]
-        : defaults.detectors,
-      frame_interval_seconds: bounded(value.frame_interval_seconds, 5),
-      max_frames: Math.round(bounded(value.max_frames, 12)),
-    };
+    return normalizePreferences(stored);
   } catch {
     return defaults;
   }
@@ -215,6 +183,7 @@ export default function App() {
     }
   };
   const save = (next: Preferences) => {
+    next = normalizePreferences(next, capabilities?.settings.max_frames);
     setPreferences(next);
     try {
       localStorage.setItem("forensight-preferences", JSON.stringify(next));
