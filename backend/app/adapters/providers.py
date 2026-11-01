@@ -33,6 +33,8 @@ EXTENSIONS = {
     "video/quicktime": ".mov",
     "video/webm": ".webm",
 }
+# Resemble's direct-upload contract names the Ogg container, not the Opus codec.
+RESEMBLE_EXTENSIONS = EXTENSIONS | {"audio/ogg": ".ogg", "audio/opus": ".ogg"}
 
 
 class ProviderResponseError(Exception):
@@ -404,7 +406,7 @@ async def analyze_resemble(
     guarded = _guard("resemble", media, settings, options)
     if guarded:
         return guarded
-    if media.size_bytes > 150_000_000 or media.mime_type not in EXTENSIONS:
+    if media.size_bytes > 150_000_000 or media.mime_type not in RESEMBLE_EXTENSIONS:
         return [
             _ev(
                 "resemble",
@@ -433,7 +435,11 @@ async def analyze_resemble(
                     RESEMBLE_ENDPOINT,
                     headers=headers,
                     files={
-                        "file": (f"asset{EXTENSIONS[media.mime_type]}", source, media.mime_type)
+                        "file": (
+                            f"asset{RESEMBLE_EXTENSIONS[media.mime_type]}",
+                            source,
+                            media.mime_type,
+                        )
                     },
                     data={
                         "detect_watermark": str(watermark_requested).lower(),

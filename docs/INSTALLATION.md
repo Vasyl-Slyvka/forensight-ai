@@ -139,7 +139,12 @@ pnpm test:e2e
 ```
 
 Playwright can start both servers or reuse the running localhost deployment when
-`CI` is unset. Set `FORENSIGHT_E2E_MODEL=1` only when that backend has verified
+`CI` is unset. To test a separately started disposable stack, set
+`FORENSIGHT_E2E_BASE_URL=http://127.0.0.1:8080`; the runner then uses that server
+without starting or reusing the default services. Use an origin already allowed
+by the server (8080 is supported); do not weaken origin checks for testing.
+Sampling regressions generate their own original media under `test-results/`.
+Set `FORENSIGHT_E2E_MODEL=1` only when that backend has verified
 weights. Set `FORENSIGHT_TEST_MODEL_PATH` to the local model directory to opt into
 the genuine model pytest test; the default suite deliberately skips that test.
 

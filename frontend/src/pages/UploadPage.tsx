@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api";
+import { normalizePreferences } from "../preferences";
 import type { Analysis, Capabilities, Mode, Preferences } from "../types";
 import { readable, size, MediaIcon, Badge, Status } from "../components/ui";
 
@@ -85,6 +86,10 @@ export function UploadPage({
     setBusy(true);
     onError("");
     try {
+      const sampling = normalizePreferences(
+        preferences,
+        capabilities?.settings.max_frames,
+      );
       const a = await api.create(file, {
         mode,
         detectors: selected.map((p) => p.provider_id),
@@ -94,11 +99,8 @@ export function UploadPage({
           consent &&
           mode !== "local" &&
           external.some((provider) => provider.provider_id === "resemble"),
-        frame_interval_seconds: preferences.frame_interval_seconds,
-        max_frames: Math.min(
-          preferences.max_frames,
-          capabilities?.settings.max_frames ?? preferences.max_frames,
-        ),
+        frame_interval_seconds: sampling.frame_interval_seconds,
+        max_frames: sampling.max_frames,
       });
       onCreated(a);
     } catch (e) {

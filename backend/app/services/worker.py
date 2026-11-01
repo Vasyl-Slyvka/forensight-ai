@@ -71,24 +71,42 @@ class Worker:
             )
             for job_id in ids:
                 path = self.settings.assets_dir / job_id
-                if path.is_dir():
+                try:
                     remove_asset_directory(self.settings.assets_dir, path)
-            if ids:
-                session.execute(delete(Job).where(Job.id.in_(ids)))
+                except (OSError, ValueError) as exc:
+                    self.log_cleanup_failure(exc)
+                    continue
+                # Retain failed targets so a later sweep/restart can retry them.
+                session.execute(delete(Job).where(Job.id == job_id))
         # Failed/crashed uploads never became jobs. Keep recent directories to avoid
         # racing an upload; native processing has hard deadlines shorter than this.
         with self.database.session() as session:
             known = set(session.scalars(select(Job.id)))
         for path in self.settings.assets_dir.iterdir():
-            if path.is_dir() and path.name not in known and path.stat().st_mtime < now - 3600:
-                remove_asset_directory(self.settings.assets_dir, path)
+            try:
+                if path.is_dir() and path.name not in known and path.stat().st_mtime < now - 3600:
+                    remove_asset_directory(self.settings.assets_dir, path)
+            except (OSError, ValueError) as exc:
+                self.log_cleanup_failure(exc)
+
+    @staticmethod
+    def log_cleanup_failure(exc: Exception) -> None:
+        # Exception strings can contain private paths. Each target is attempted
+        # only once per scheduled sweep, including unsuccessful sweeps.
+        logger.warning(
+            json.dumps({"event": "retention_cleanup_failed", "error_type": type(exc).__name__})
+        )
 
     async def run(self) -> None:
         while not self.stop.is_set():
             try:
                 if time.monotonic() >= self.cleanup_at:
-                    await asyncio.to_thread(self.cleanup)
-                    self.cleanup_at = time.monotonic() + 60
+                    try:
+                        await asyncio.to_thread(self.cleanup)
+                    except Exception as exc:
+                        self.log_cleanup_failure(exc)
+                    finally:
+                        self.cleanup_at = time.monotonic() + 60
                 job_id = await asyncio.to_thread(self.database.claim)
                 if job_id:
                     self.active_id = job_id

@@ -152,7 +152,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
 
     application = FastAPI(
         title="ForenSight",
-        version="0.1.0",
+        version="0.1.1",
         lifespan=lifespan,
         description="Single-user local evidence analysis. " + DISCLAIMER,
     )
@@ -189,7 +189,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     def health():
         return {
             "status": "ok",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "worker": "running" if start_worker else "disabled",
             "external_enabled": config.enable_external,
         }

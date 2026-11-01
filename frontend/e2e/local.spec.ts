@@ -14,6 +14,7 @@ const disclaimer =
 test("real local upload, evidence, reports, history and deletion", async ({
   page,
   request,
+  baseURL,
 }) => {
   const errors: string[] = [];
   const external: string[] = [];
@@ -24,7 +25,7 @@ test("real local upload, evidence, reports, history and deletion", async ({
   page.on("request", (req) => {
     if (
       /^https?:/.test(req.url()) &&
-      !/^http:\/\/127\.0\.0\.1:(5173|8000)\//.test(req.url())
+      new URL(req.url()).origin !== new URL(baseURL!).origin
     )
       external.push(req.url());
   });
