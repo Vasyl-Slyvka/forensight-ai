@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 c2pa = ["c2pa-python>=0.38,<0.39"]
-ml = ["torch>=2.6", "transformers>=5.10,<6", "safetensors>=0.5", "huggingface-hub>=1,<2", "setuptools>=84.1"]
+ml = ["torch>=2.6", "transformers>=5.10,<6", "safetensors>=0.5", "huggingface-hub>=1,<2", "setuptools>=84.2.1"]
 dev = ["pytest>=8", "pytest-asyncio>=0.25", "ruff>=0.11", "mypy>=1.15"]
 
 [tool.setuptools.packages.find]
